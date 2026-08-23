@@ -14,10 +14,26 @@ import { Newsletter } from "@/feature/home/Newsletter";
 import { ProductGrid } from "@/feature/home/ProductGrid";
 import { Testimonials } from "@/feature/home/Testimonials";
 import { ValueProps } from "@/feature/home/ValueProps";
+import { useCollectionProducts } from "@lib/hooks/api/use-products";
+import { mapStoreProductToProduct } from "@lib/util/map-product";
 
 export default function HomePage() {
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
+
+  // Top-level queries for collections
+  const {
+    data: bestSellersData,
+    isLoading: isBestSellersLoading,
+  } = useCollectionProducts(countryCode, "best-sellers", 4);
+
+  const {
+    data: newArrivalsData,
+    isLoading: isNewArrivalsLoading,
+  } = useCollectionProducts(countryCode, "new-arrivals", 4);
+
+  const bestSellers = bestSellersData?.products?.map(mapStoreProductToProduct);
+  const newArrivals = newArrivalsData?.products?.map(mapStoreProductToProduct);
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -32,6 +48,8 @@ export default function HomePage() {
           title="Best Sellers"
           subtitle="This month's most-worn kits."
           collectionHandle="best-sellers"
+          products={bestSellers}
+          isLoading={isBestSellersLoading}
           viewAllHref={`/${countryCode}/shop?collection=best-sellers`}
           limit={4}
         />
@@ -42,6 +60,8 @@ export default function HomePage() {
           title="New Arrivals"
           subtitle="Fresh drops, straight from the pitch."
           collectionHandle="new-arrivals"
+          products={newArrivals}
+          isLoading={isNewArrivalsLoading}
           viewAllHref={`/${countryCode}/shop?collection=new-arrivals`}
           limit={4}
         />

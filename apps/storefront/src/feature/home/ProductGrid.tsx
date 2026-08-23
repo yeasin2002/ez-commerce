@@ -12,6 +12,7 @@ export interface ProductGridProps {
   subtitle?: string;
   collectionHandle?: string;
   products?: Product[];
+  isLoading?: boolean;
   viewAllHref?: string;
   limit?: number;
 }
@@ -39,17 +40,25 @@ export function ProductGrid({
   subtitle,
   collectionHandle,
   products: manualProducts,
+  isLoading: manualIsLoading,
   viewAllHref,
   limit = 4,
 }: ProductGridProps) {
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
 
-  const { data, isLoading } = useCollectionProducts(
+  // Only run internal query if products were not provided by the parent
+  const shouldFetchInternally = manualProducts === undefined && !!collectionHandle;
+  const { data, isLoading: internalLoading } = useCollectionProducts(
     countryCode,
-    collectionHandle,
+    shouldFetchInternally ? collectionHandle : undefined,
     limit,
   );
+
+  const isLoading =
+    manualIsLoading !== undefined
+      ? manualIsLoading
+      : shouldFetchInternally && internalLoading;
 
   const displayProducts: Product[] =
     manualProducts ||

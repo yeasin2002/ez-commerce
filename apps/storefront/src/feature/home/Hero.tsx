@@ -45,7 +45,7 @@ export function Hero() {
           </div>
 
           {/* Floating offer chip — right side */}
-          <div className="hidden md:flex absolute right-10 top-1/3 flex-col items-end text-right">
+          {/* <div className="hidden md:flex absolute right-10 top-1/3 flex-col items-end text-right">
             <span className="text-xs uppercase tracking-[0.3em] text-canvas/60">
               New Offer
             </span>
@@ -56,7 +56,7 @@ export function Hero() {
             <span className="mt-2 text-sm text-canvas/70">
               Free gift guaranteed →
             </span>
-          </div>
+          </div> */}
         </div>
       </div>
     </section>
