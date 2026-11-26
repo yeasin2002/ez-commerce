@@ -22,7 +22,7 @@ services:
     restart: always
 
   minio:
-    image: minio/minio
+    image: pgsty/minio:latest
     container_name: ez-commerce-minio
     ports:
       - "9001:9001"

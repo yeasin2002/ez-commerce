@@ -12,7 +12,7 @@ All services defined in [`docker-compose.yml`](file:///d:/programming/personal/e
 | :--- | :--- | :--- | :--- |
 | **PostgreSQL** | `postgres:15-alpine` | Fully OCI compatible (`docker.io/library/postgres:15-alpine`) | ✅ Verified |
 | **Redis** | `redis:7-alpine` | Fully OCI compatible (`docker.io/library/redis:7-alpine`) | ✅ Verified |
-| **MinIO** | `minio/minio` | Fully OCI compatible (`docker.io/minio/minio`) | ✅ Verified |
+| **MinIO** | `pgsty/minio:latest` | Fully OCI compatible (`docker.io/pgsty/minio:latest`) | ✅ Verified |
 
 ---
 

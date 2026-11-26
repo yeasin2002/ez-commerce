@@ -17,7 +17,7 @@ EZ Commerce follows a strict editorial identity:
 ## ⚡ Tech Stack
 
 | Layer | Technologies |
-|---|---|
+|---|---|![alt text](image.png)
 | **Monorepo** | Turborepo v2, pnpm v11 Workspaces |
 | **Storefront App** | Next.js 16 (App Router), React 19 (React Compiler enabled), Tailwind CSS v4, Lucide & Tabler Icons, Radix UI |
 | **Headless Backend** | Medusa v2 (2.17.x), Medusa Dashboard, Medusa Admin SDK |
