@@ -14,6 +14,13 @@ const isLocalBackend = (
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Keeps the token of a reset link out of the Referer header
+  headers: async () => [
+    {
+      source: "/:path*/forgot-password",
+      headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+    },
+  ],
   images: {
     // Next.js blocks private addresses. Local uploads are served by MinIO.
     dangerouslyAllowLocalIP: isLocalBackend,

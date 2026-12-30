@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Reset Your Password",
-  description: "Get a link by email to choose a new password.",
+  description: "Choose a new password for your account.",
 };
 
 export default function ForgotPasswordLayout({

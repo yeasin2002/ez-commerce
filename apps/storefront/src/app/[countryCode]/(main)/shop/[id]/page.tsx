@@ -4,11 +4,13 @@ import { ProductAccordions } from "@/feature/shop/product-accordions";
 import { Breadcrumbs } from "@/feature/shop/Breadcrumbs";
 import { ProductGallery } from "@/feature/shop/ProductGallery";
 import { PromoMarquee } from "@/feature/shop/PromoMarquee";
+import { ProductReviews } from "@/feature/shop/reviews/ProductReviews";
 import { RelatedProducts } from "@/feature/shop/RelatedProducts";
 import { SingleProductInfo } from "@/feature/shop/single-product-Info";
 import { listCategories } from "@lib/data/categories";
 import { retrieveProduct } from "@lib/data/products";
 import { getRegion } from "@lib/data/regions";
+import { listProductReviews } from "@lib/data/reviews";
 import { getProductJsonLd } from "@lib/util/json-ld";
 import { orEmpty } from "@lib/util/or-empty";
 import { getProductImages } from "@lib/util/product";
@@ -46,6 +48,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     orEmpty(listCategories({ fields: "id,name,handle" })),
   ]);
   if (!product) notFound();
+  const reviews = await listProductReviews(product.id);
 
   // Only public categories are listed, a product can be in others as well
   const category = categories.find((c) =>
@@ -54,7 +57,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <div className="py-8">
-      <JsonLd data={getProductJsonLd(product, countryCode)} />
+      <JsonLd data={getProductJsonLd(product, countryCode, reviews)} />
       <div className="container-page mb-8 flex items-center justify-between gap-4 border-b border-hairline-soft pb-4 text-xs text-mute">
         <Breadcrumbs
           items={[
@@ -96,6 +99,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
       </div>
 
       <div className="container-page mt-12">
+        <ProductReviews
+          productId={product.id}
+          countryCode={countryCode}
+          firstPage={reviews}
+        />
         <Suspense fallback={<ProductGridSkeleton />}>
           <RelatedProducts
             currentProductId={product.id}

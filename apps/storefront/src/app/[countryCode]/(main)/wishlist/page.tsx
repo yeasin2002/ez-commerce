@@ -16,19 +16,24 @@ export default function WishlistPage({
   params: Promise<{ countryCode: string }>;
 }) {
   const { countryCode } = use(params);
-  const { ids, isReady } = useWishlist();
-  const { data, isError, refetch } = useProductsByIds(countryCode, ids);
+  const wishlist = useWishlist();
+  const { ids, isReady, isInAccount } = wishlist;
+  const {
+    data,
+    isError: isProductsError,
+    refetch,
+  } = useProductsByIds(countryCode, isReady ? ids : []);
   // The previous list stays visible while a removal is loading
   const products = data?.filter((product) => ids.includes(product.id));
 
   const renderContent = () => {
-    if (isError) {
+    if (wishlist.isError || isProductsError) {
       return (
         <div className="py-16 text-center">
           <p className="mb-6 text-sm text-mute">
             Your wishlist could not be loaded.
           </p>
-          <Button size="lg" className="rounded-full" onClick={() => refetch()}>
+          <Button size="lg" className="rounded-full" onClick={() => (wishlist.isError ? wishlist.refetch() : refetch())}>
             Try again
           </Button>
         </div>
@@ -36,7 +41,9 @@ export default function WishlistPage({
     }
     // Saved products may have been removed from the shop since
     if (isReady && (ids.length === 0 || products?.length === 0)) {
-      return <EmptyWishlist countryCode={countryCode} />;
+      return (
+        <EmptyWishlist countryCode={countryCode} isInAccount={isInAccount} />
+      );
     }
     if (!products) return <ProductGridSkeleton />;
     return (
@@ -71,7 +78,13 @@ export default function WishlistPage({
   );
 }
 
-function EmptyWishlist({ countryCode }: { countryCode: string }) {
+function EmptyWishlist({
+  countryCode,
+  isInAccount,
+}: {
+  countryCode: string;
+  isInAccount: boolean;
+}) {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
       <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-cloud text-stone">
@@ -81,8 +94,10 @@ function EmptyWishlist({ countryCode }: { countryCode: string }) {
         Your wishlist is empty
       </h2>
       <p className="mb-8 max-w-70 text-xs leading-relaxed text-mute">
-        Tap the heart on a product to save it here. Your wishlist is kept in
-        this browser.
+        Tap the heart on a product to save it here.{" "}
+        {isInAccount
+          ? "Your wishlist is kept in your account."
+          : "Your wishlist is kept in this browser until you sign in."}
       </p>
       <Button asChild size="lg" className="rounded-full px-10 uppercase">
         <Link href={`/${countryCode}/shop`}>Start Shopping</Link>

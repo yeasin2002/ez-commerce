@@ -13,6 +13,7 @@ import {
   createProductOptionsWorkflow,
   createProductsWorkflow,
   createRegionsWorkflow,
+  createReturnReasonsWorkflow,
   createSalesChannelsWorkflow,
   createServiceZonesWorkflow,
   createShippingOptionsWorkflow,
@@ -621,7 +622,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "FC Barcelona",
         teamName: "FC Barcelona",
-        soldCount: 142,
         viewingCount: 38,
         details: [
           "125th Anniversary special edition half-and-half design.",
@@ -669,7 +669,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Real Madrid",
         teamName: "Real Madrid",
-        soldCount: 198,
         viewingCount: 54,
         details: [
           "Custom houndstooth woven jacquard texture.",
@@ -717,7 +716,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Manchester United",
         teamName: "Manchester United",
-        soldCount: 95,
         viewingCount: 29,
         details: [
           "Dual-tone gradient red with Snapdragon front sponsor.",
@@ -765,7 +763,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Arsenal FC",
         teamName: "Arsenal FC",
-        soldCount: 88,
         viewingCount: 31,
         details: [
           "Iconic standalone Cannon emblem on chest.",
@@ -813,7 +810,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "AC Milan",
         teamName: "AC Milan",
-        soldCount: 215,
         viewingCount: 65,
         details: [
           "Authentic Athens 2007 Final embroidery above the crest.",
@@ -861,7 +857,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Manchester United",
         teamName: "Manchester United",
-        soldCount: 310,
         viewingCount: 82,
         details: [
           "Distinctive vertical white mesh back stripe running from neck to hem.",
@@ -909,7 +904,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Argentina",
         teamName: "Argentina",
-        soldCount: 180,
         viewingCount: 45,
         details: [
           "Iconic black diamond printed panel along the right torso.",
@@ -956,7 +950,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Brazil",
         teamName: "Brazil",
-        soldCount: 220,
         viewingCount: 58,
         details: [
           "Authentic canary yellow with forest green and blue accents.",
@@ -1004,7 +997,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Argentina",
         teamName: "Argentina",
-        soldCount: 340,
         viewingCount: 94,
         details: [
           "Three metallic gold stars celebrating World Cup victories.",
@@ -1052,7 +1044,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Portugal",
         teamName: "Portugal",
-        soldCount: 175,
         viewingCount: 46,
         details: [
           "Classic rich Portuguese red body with green collar and sleeve trim.",
@@ -1100,7 +1091,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Bangladesh",
         teamName: "Bangladesh",
-        soldCount: 420,
         viewingCount: 110,
         details: [
           "Royal Bengal Tiger stripe geometric gradient prints.",
@@ -1148,7 +1138,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Japan",
         teamName: "Japan",
-        soldCount: 160,
         viewingCount: 48,
         details: [
           "Official Yohji Yamamoto Y-3 collaboration branding.",
@@ -1195,7 +1184,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "France",
         teamName: "France",
-        soldCount: 130,
         viewingCount: 35,
         details: [
           "Tricolore pinstripe gradient detail woven across front and back.",
@@ -1242,7 +1230,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Manchester City",
         teamName: "Manchester City",
-        soldCount: 110,
         viewingCount: 33,
         details: [
           "0161 Manchester area code collar jacquard artwork.",
@@ -1290,7 +1277,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Real Madrid",
         teamName: "Real Madrid",
-        soldCount: 65,
         viewingCount: 22,
         details: [
           "Durable water-repellent (DWR) windproof coating.",
@@ -1332,7 +1318,6 @@ export default async function initial_data_seed({
       metadata: {
         team: "Arsenal FC",
         teamName: "Arsenal FC",
-        soldCount: 52,
         viewingCount: 18,
         details: [
           "Pre-match anthem jacket worn by players entering the pitch.",
@@ -1385,6 +1370,26 @@ export default async function initial_data_seed({
     logger.info(`✅ Seeded inventory (1,000 units each) for ${unstockedItems.length} items.`);
   } else {
     logger.info("✅ All inventory items are stocked at Dhaka Central Warehouse.");
+  }
+
+  // 12. Reasons customers choose from when they ask for a return
+  logger.info("12. Checking Return Reasons...");
+  const { data: existingReturnReasons } = await query.graph({
+    entity: "return_reason",
+    fields: ["id"],
+  });
+  if (existingReturnReasons.length === 0) {
+    await createReturnReasonsWorkflow(container).run({
+      input: {
+        data: [
+          { value: "does_not_fit", label: "Doesn't fit" },
+          { value: "damaged", label: "Damaged or faulty" },
+          { value: "wrong_item", label: "Not what I ordered" },
+          { value: "changed_mind", label: "Changed my mind" },
+        ],
+      },
+    });
+    logger.info("✅ Created return reasons.");
   }
 
   logger.info("🎉 Bangladesh & Global Jersey Store Seed COMPLETED SUCCESSFULLY!");

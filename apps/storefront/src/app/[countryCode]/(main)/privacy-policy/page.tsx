@@ -25,7 +25,7 @@ const BROWSER_STORAGE = [
     kept: "At most 1 hour",
   },
   {
-    what: "Your wishlist and your light or dark theme",
+    what: "Your wishlist while you are signed out, and your light or dark theme",
     kept: "Until you clear your browser data",
   },
 ];
@@ -53,8 +53,15 @@ export default async function PrivacyPolicyPage({
         <li>
           <strong>When you create an account:</strong> your name, email address,
           phone number and password. We store the password in a scrambled form
-          that we can&apos;t read. Your account also keeps your orders and the
-          addresses you save.
+          that we can&apos;t read. Your account also keeps your orders, the
+          addresses you save and your wishlist. When you sign in, the wishlist
+          from your browser moves to your account.
+        </li>
+        <li>
+          <strong>When you review a product:</strong> your rating and text. If
+          we publish the review, everyone can see it with your first name and
+          the first letter of your last name. You can change or delete it on the
+          product page.
         </li>
         <li>
           <strong>When you join the newsletter:</strong> your email address.
@@ -80,6 +87,12 @@ export default async function PrivacyPolicyPage({
         <li>
           We use your account details to sign you in, fill in your address at
           checkout and show your orders.
+        </li>
+        <li>
+          When this store sends email, we use your address for updates about
+          your orders and returns, password reset links and verification codes.
+          The email service that delivers them receives your address and the
+          email.
         </li>
         <li>
           We use your newsletter email address to send news about new products,

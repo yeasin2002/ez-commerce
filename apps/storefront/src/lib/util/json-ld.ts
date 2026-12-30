@@ -1,4 +1,5 @@
 import { SITE_URL } from "@/config/site";
+import type { ReviewPage } from "@lib/api/reviews";
 import { HttpTypes } from "@medusajs/types";
 import { getProductPrice } from "./get-product-price";
 import { findVariant, getDefaultOptions, getProductImages } from "./product";
@@ -23,6 +24,7 @@ export const getBreadcrumbJsonLd = (items: Breadcrumb[]) => ({
 export const getProductJsonLd = (
   product: HttpTypes.StoreProduct,
   countryCode: string,
+  reviews?: Pick<ReviewPage, "average" | "count"> | null,
 ) => {
   const variant = findVariant(product, getDefaultOptions(product));
   const { variantPrice, cheapestPrice } = getProductPrice({
@@ -53,6 +55,13 @@ export const getProductJsonLd = (
           price: price.calculated_price_number,
           priceCurrency: price.currency_code.toUpperCase(),
           availability: `https://schema.org/${isAvailable ? "InStock" : "OutOfStock"}`,
+        }
+      : undefined,
+    aggregateRating: reviews?.count
+      ? {
+          "@type": "AggregateRating",
+          ratingValue: reviews.average,
+          reviewCount: reviews.count,
         }
       : undefined,
   };

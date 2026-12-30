@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useState } from "react";
+import React, { use, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -43,13 +43,22 @@ export default function ForgotPasswordPage({ params }: PageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlToken = searchParams.get("token") || "";
+  // Kept here because the token is removed from the address bar below
+  const [linkToken, setLinkToken] = useState(urlToken);
 
   const [viewMode, setViewMode] = useState<"request" | "reset">(
     urlToken ? "reset" : "request",
   );
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState("");
+  const [emailEnabled, setEmailEnabled] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (urlToken) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [urlToken]);
 
   // Form for requesting reset
   const {
@@ -81,9 +90,10 @@ export default function ForgotPasswordPage({ params }: PageProps) {
   const onRequestSubmit = async (data: RequestResetFormData) => {
     setApiError(null);
     try {
-      const res = await requestPasswordReset(data.email);
+      const res = await requestPasswordReset(data.email, countryCode);
       if (res.success) {
         setSubmittedEmail(data.email);
+        setEmailEnabled(!!res.emailEnabled);
         setIsSubmitted(true);
         resetRequestForm();
       } else {
@@ -143,24 +153,47 @@ export default function ForgotPasswordPage({ params }: PageProps) {
           <CheckCircle className="h-7 w-7" />
         </div>
         <h2 className="font-display text-3xl uppercase tracking-tight text-foreground">
-          Reset Requested
+          {emailEnabled ? "Check your email" : "Reset Requested"}
         </h2>
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          If an account exists for{" "}
-          <strong className="text-foreground">{submittedEmail}</strong>, you can
-          now set a new password with your reset token.
-        </p>
+        {emailEnabled ? (
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            If an account exists for{" "}
+            <strong className="text-foreground break-all">
+              {submittedEmail}
+            </strong>
+            , you will get a link to choose a new password. It works once, for
+            15 minutes. If you can&apos;t find it, look in your spam folder.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            This store can&apos;t send email right now, so you won&apos;t get a
+            reset link. Please{" "}
+            <Link
+              href={`/${countryCode}/contact`}
+              className="text-foreground font-semibold underline hover:no-underline"
+            >
+              contact us
+            </Link>{" "}
+            for help with the account of{" "}
+            <strong className="text-foreground break-all">
+              {submittedEmail}
+            </strong>
+            .
+          </p>
+        )}
         <div className="pt-4 flex flex-col gap-2">
-          <Button
-            type="button"
-            onClick={() => {
-              setIsSubmitted(false);
-              setViewMode("reset");
-            }}
-            className="w-full h-10 rounded-full bg-[#6a35f2] hover:bg-[#5829d6] text-white font-semibold text-xs uppercase tracking-wider"
-          >
-            Enter Reset Token
-          </Button>
+          {!emailEnabled && (
+            <Button
+              type="button"
+              onClick={() => {
+                setIsSubmitted(false);
+                setViewMode("reset");
+              }}
+              className="w-full h-10 rounded-full bg-[#6a35f2] hover:bg-[#5829d6] text-white font-semibold text-xs uppercase tracking-wider"
+            >
+              Enter Reset Token
+            </Button>
+          )}
           <Link
             href={`/${countryCode}/login`}
             className="text-xs text-foreground font-semibold underline hover:no-underline transition-all mt-2"
@@ -181,8 +214,10 @@ export default function ForgotPasswordPage({ params }: PageProps) {
         </h1>
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           {viewMode === "request"
-            ? "Enter your email address to receive a password reset token."
-            : "Enter your reset token and new password."}
+            ? "Enter the email address of your account."
+            : linkToken
+              ? "Choose a new password for your account."
+              : "Enter your reset token and new password."}
         </p>
       </div>
 
@@ -248,15 +283,17 @@ export default function ForgotPasswordPage({ params }: PageProps) {
           onSubmit={handleResetSubmit(onResetSubmit)}
           className="space-y-4"
         >
-          {/* Token field */}
-          <AuthInput
-            type="text"
-            placeholder="Reset token"
-            icon={<Key className="h-3.5 w-3.5" />}
-            error={resetErrors.token}
-            disabled={isResetSubmitting}
-            {...registerReset("token")}
-          />
+          {/* Token field, not needed after opening a reset link */}
+          {!linkToken && (
+            <AuthInput
+              type="text"
+              placeholder="Reset token"
+              icon={<Key className="h-3.5 w-3.5" />}
+              error={resetErrors.token}
+              disabled={isResetSubmitting}
+              {...registerReset("token")}
+            />
+          )}
 
           {/* New Password field */}
           <AuthInput
@@ -295,10 +332,15 @@ export default function ForgotPasswordPage({ params }: PageProps) {
           <div className="flex items-center justify-between text-xs pt-1">
             <button
               type="button"
-              onClick={() => setViewMode("request")}
+              onClick={() => {
+                setLinkToken("");
+                resetPasswordForm({ token: "", newPassword: "" });
+                setApiError(null);
+                setViewMode("request");
+              }}
               className="text-[11px] text-muted-foreground hover:text-foreground transition-colors underline cursor-pointer"
             >
-              Request new token
+              Request a new link
             </button>
             <Link
               href={`/${countryCode}/login`}

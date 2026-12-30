@@ -46,9 +46,9 @@ sequenceDiagram
    - Customer submits their email on `/[countryCode]/forgot-password`.
    - Action calls `sdk.auth.resetPassword("customer", "emailpass", { identifier: email })`.
    - Medusa emits the `auth.password_reset` event with the generated reset token.
-   - For local development, the token is logged to the backend terminal.
+   - The backend emails a link to `/[countryCode]/forgot-password?token=...`. Without an email server (`SMTP_HOST`), a development backend prints the link in its terminal instead.
 2. **Submit New Password with Token**:
-   - Customer enters the received reset token and their new password (min 8 characters).
+   - The link opens the new password step (min 8 characters). The page removes the token from the address bar. It works once, for 15 minutes.
    - Action calls `sdk.auth.updateProvider("customer", "emailpass", { password: newPassword }, token)`.
    - On success, customer is redirected to `/[countryCode]/login`.
 

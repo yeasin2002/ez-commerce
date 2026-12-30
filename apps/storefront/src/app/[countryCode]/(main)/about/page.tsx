@@ -58,8 +58,8 @@ export default async function AboutPage({
       <h2>With or without an account</h2>
       <p>
         You can order as a guest. With an account you can also save your
-        addresses and follow your orders. The wishlist works either way, because
-        it is saved in your browser.
+        addresses and follow your orders. The wishlist works either way: it is
+        saved in your browser, or in your account once you sign in.
       </p>
     </InfoPage>
   );

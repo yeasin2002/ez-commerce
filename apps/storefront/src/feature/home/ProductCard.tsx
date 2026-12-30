@@ -5,7 +5,8 @@ import { WishlistButton } from "@/components/shared/wishlist-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAddToCart } from "@lib/hooks/api/use-cart";
-import { Loader2 } from "lucide-react";
+import { useRating } from "@lib/hooks/api/use-reviews";
+import { Loader2, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -60,7 +61,10 @@ export function ProductCard({
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-1.5">
-          <Team name={product.team} />
+          <div className="flex justify-between gap-2">
+            <Team name={product.team} />
+            <Rating productId={product.id} />
+          </div>
           <h4 className="line-clamp-2 text-sm font-semibold text-ink sm:text-base">
             {product.name}
           </h4>
@@ -101,7 +105,10 @@ export function ProductCard({
       </div>
 
       <div className="mt-4 flex flex-col gap-1">
-        <Team name={product.team} />
+        <div className="flex justify-between gap-2">
+          <Team name={product.team} />
+          <Rating productId={product.id} />
+        </div>
         <h4 className="line-clamp-1 text-sm font-medium text-ink">
           {product.name}
         </h4>
@@ -152,6 +159,24 @@ function Team({ name }: { name: string }) {
   return (
     <span className="text-[11px] uppercase tracking-[0.15em] text-mute">
       {name}
+    </span>
+  );
+}
+
+function Rating({ productId }: { productId: string }) {
+  const rating = useRating(productId);
+  if (!rating) return null;
+
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-[11px] text-mute">
+      <Star aria-hidden="true" className="size-3 fill-ink text-ink" />
+      <span aria-hidden="true">
+        {rating.average.toFixed(1)} ({rating.count})
+      </span>
+      <span className="sr-only">
+        Rated {rating.average} out of 5, {rating.count}{" "}
+        {rating.count === 1 ? "review" : "reviews"}
+      </span>
     </span>
   );
 }

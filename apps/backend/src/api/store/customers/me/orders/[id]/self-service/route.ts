@@ -1,0 +1,52 @@
+import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import {
+  canCancelOrder,
+  getRefund,
+  getReturnableItems,
+  SELF_SERVICE_ORDER_FIELDS,
+  SelfServiceOrder,
+} from "../../../../../../../utils/order-self-service";
+
+/** What the customer can still do with this order, and the returns they already asked for */
+export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
+  const {
+    data: [data],
+  } = await query.graph({
+    entity: "order",
+    fields: SELF_SERVICE_ORDER_FIELDS,
+    filters: {
+      id: req.params.id,
+      customer_id: req.auth_context.actor_id,
+      is_draft_order: false,
+    },
+  });
+
+  if (!data) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, `Order id not found: ${req.params.id}`);
+  }
+  const order = data as unknown as SelfServiceOrder;
+
+  const { data: returns } = await query.graph({
+    entity: "return",
+    fields: [
+      "id",
+      "status",
+      "requested_at",
+      "items.id",
+      "items.item_id",
+      "items.quantity",
+      "items.reason.label",
+    ],
+    // "open" returns are drafts staff are still working on
+    filters: { order_id: order.id, status: ["requested", "partially_received", "received", "canceled"] },
+  });
+
+  return res.status(200).json({
+    can_cancel: canCancelOrder(order),
+    refund: getRefund(order),
+    returnable_items: getReturnableItems(order),
+    returns,
+  });
+}

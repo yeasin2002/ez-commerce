@@ -290,17 +290,24 @@ async function completeLogin(
   return { state: "success" };
 }
 
-// Request password reset for a customer identifier (email)
+// Request password reset for a customer identifier (email).
+// `emailEnabled` tells whether the store can send the link at all.
 export async function requestPasswordReset(
   email: string,
-): Promise<{ success: boolean; error?: string }> {
+  countryCode: string,
+): Promise<{ success: boolean; emailEnabled?: boolean; error?: string }> {
   const normalizedEmail = email?.trim().toLowerCase();
 
   try {
+    const { enabled } = await sdk.client.fetch<{ enabled: boolean }>(
+      "/store/email-status",
+      { cache: "no-store" },
+    );
     await sdk.auth.resetPassword("customer", "emailpass", {
       identifier: normalizedEmail,
+      metadata: { country_code: countryCode },
     });
-    return { success: true };
+    return { success: true, emailEnabled: enabled };
   } catch (error) {
     console.error("[Password Reset Request Error]", error);
     const message = error instanceof Error ? error.message : String(error);
@@ -308,7 +315,7 @@ export async function requestPasswordReset(
   }
 }
 
-// Reset password with token received via email/terminal
+// Reset password with the token from the emailed link
 export async function resetPasswordWithToken(
   token: string,
   newPassword: string,
@@ -324,6 +331,13 @@ export async function resetPasswordWithToken(
     );
     return { success: true };
   } catch (error) {
+    if (error instanceof FetchError && error.status === 401) {
+      return {
+        success: false,
+        error:
+          "This reset link has expired or was already used. Please request a new one.",
+      };
+    }
     console.error("[Password Update Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, error: message };

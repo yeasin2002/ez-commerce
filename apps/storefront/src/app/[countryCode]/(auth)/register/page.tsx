@@ -4,7 +4,9 @@ import { AuthInput } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { SocialLogin } from "@/feature/auth/social-auth";
 import { signup } from "@/lib/data/customer";
+import { WISHLIST_QUERY_KEY } from "@/lib/hooks/use-wishlist";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle,
   Lock,
@@ -43,6 +45,7 @@ interface PageProps {
 export default function RegisterPage({ params }: PageProps) {
   const { countryCode } = use(params);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isVerificationRequired, setIsVerificationRequired] = useState(false);
@@ -86,6 +89,7 @@ export default function RegisterPage({ params }: PageProps) {
           );
         }, 2000);
       } else {
+        queryClient.removeQueries({ queryKey: WISHLIST_QUERY_KEY });
         setIsSubmitted(true);
         reset();
         router.push(`/${countryCode}/account`);

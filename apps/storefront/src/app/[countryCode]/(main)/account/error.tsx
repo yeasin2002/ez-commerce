@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { IconAlertCircle } from "@tabler/icons-react";
 
 export default function AccountError({
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string };
-  unstable_retry: () => void;
+  retry: () => void;
 }) {
   return (
     <div
@@ -22,7 +22,7 @@ export default function AccountError({
         Your account information is safe. Please try again in a moment.
       </p>
       <Button
-        onClick={() => unstable_retry()}
+        onClick={() => retry()}
         className="mt-2 rounded-full bg-ink hover:bg-charcoal text-canvas px-6 text-xs font-semibold uppercase tracking-wider border-none h-11 cursor-pointer font-sans"
       >
         Try again
