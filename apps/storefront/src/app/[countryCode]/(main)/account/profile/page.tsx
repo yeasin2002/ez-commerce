@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { ProfileForm } from "@/feature/account";
 import { joinFullName } from "@/feature/account/full-name";
 import { retrieveCustomer } from "@/lib/data/customer";
+
+export const metadata: Metadata = {
+  title: "Your Profile",
+};
 
 export default async function ProfileSettingsPage() {
   const customer = await retrieveCustomer();

@@ -25,6 +25,7 @@ export const listCollections = async (
 ): Promise<{ collections: HttpTypes.StoreCollection[]; count: number }> => {
   const next = {
     ...(await getCacheOptions("collections")),
+    revalidate: 300,
   };
 
   queryParams.limit = queryParams.limit || "100";

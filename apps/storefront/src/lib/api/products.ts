@@ -4,7 +4,7 @@ import { HttpTypes } from "@medusajs/types";
 
 // Only what listings need: the default field set is about three times larger.
 export const LISTING_FIELDS =
-  "id,title,handle,subtitle,description,thumbnail,metadata,images.url,variants.id,variants.manage_inventory,variants.allow_backorder,variants.inventory_quantity,variants.options.value,variants.options.option.title,*variants.calculated_price";
+  "id,title,handle,subtitle,description,thumbnail,metadata,images.url,variants.id,variants.manage_inventory,variants.allow_backorder,variants.inventory_quantity,variants.options.value,*variants.options.option,*variants.calculated_price";
 
 const PAGE_SIZE = 100;
 

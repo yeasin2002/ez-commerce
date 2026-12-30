@@ -14,17 +14,18 @@ import {
 } from "@/components/ui/sheet";
 import { useRegion } from "@lib/hooks/api/use-regions";
 import { SlidersHorizontal } from "lucide-react";
-import { useShopProducts } from "./use-shop-products";
+import { useShopProducts, type ShopScope } from "./use-shop-products";
 
 interface ShopSidebarProps {
   countryCode: string;
+  scope?: ShopScope;
 }
 
-export function ShopSidebar({ countryCode }: ShopSidebarProps) {
+export function ShopSidebar({ countryCode, scope }: ShopSidebarProps) {
   return (
     <>
       <aside className="hidden lg:block">
-        <ShopFilters countryCode={countryCode} />
+        <ShopFilters countryCode={countryCode} scope={scope} />
       </aside>
 
       <Sheet>
@@ -42,11 +43,11 @@ export function ShopSidebar({ countryCode }: ShopSidebarProps) {
           <SheetHeader>
             <SheetTitle>Filters</SheetTitle>
             <SheetDescription className="sr-only">
-              Filter products by category, price, size and availability
+              Choose which products are shown
             </SheetDescription>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-6">
-            <ShopFilters countryCode={countryCode} />
+            <ShopFilters countryCode={countryCode} scope={scope} />
           </div>
           <div className="p-6">
             <SheetClose asChild>
@@ -63,10 +64,10 @@ export function ShopSidebar({ countryCode }: ShopSidebarProps) {
 
 const HEADING = "mb-4 text-sm font-semibold uppercase tracking-wider";
 
-function ShopFilters({ countryCode }: ShopSidebarProps) {
+function ShopFilters({ countryCode, scope }: ShopSidebarProps) {
   const { region } = useRegion(countryCode);
   const { filters, setFilters, categories, category, availableSizes } =
-    useShopProducts(countryCode);
+    useShopProducts(countryCode, scope);
   const { size: sizes, minPrice, maxPrice, inStock } = filters;
 
   // Keeps a selected size visible when no loaded product has it
@@ -90,7 +91,7 @@ function ShopFilters({ countryCode }: ShopSidebarProps) {
 
   return (
     <div className="flex flex-col gap-8 text-ink">
-      {categories.length > 0 && (
+      {!scope?.categoryId && categories.length > 0 && (
         <section>
           <h2 className={HEADING}>Category</h2>
           <ul className="space-y-3 text-xs">

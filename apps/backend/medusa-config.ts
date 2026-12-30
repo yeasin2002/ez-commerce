@@ -18,6 +18,18 @@ module.exports = defineConfig({
     newsletter: {
       resolve: "./src/modules/newsletter",
     },
+    review: {
+      resolve: "./src/modules/review",
+    },
+    wishlist: {
+      resolve: "./src/modules/wishlist",
+    },
+    contact: {
+      resolve: "./src/modules/contact",
+    },
+    store_content: {
+      resolve: "./src/modules/store_content",
+    },
     [Modules.FILE]: {
       resolve: "@medusajs/medusa/file",
       options: {
@@ -42,6 +54,8 @@ module.exports = defineConfig({
     },
   },
   plugins: [
+    // Medusa adds this one by default. It only serves stores hosted on Medusa Cloud.
+    { resolve: "@medusajs/cloud", options: { disabled: true } },
     {
       resolve: "@rsc-labs/medusa-store-analytics-v2",
       options: {},

@@ -1,0 +1,130 @@
+import { BRANDING } from "@/config";
+import { InfoPage } from "@/feature/info/InfoPage";
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description:
+    "Which personal details this store collects, what they are used for, and what is saved in your browser.",
+};
+
+const BROWSER_STORAGE = [
+  { what: "Your sign-in", kept: "7 days, or until you log out" },
+  { what: "Your cart", kept: "7 days" },
+  {
+    what: "A random ID that keeps your cart and account pages up to date",
+    kept: "1 day",
+  },
+  {
+    what: "Your name, email address and phone number while you create an account",
+    kept: "Until the account is ready, at most 1 day",
+  },
+  {
+    what: "Your email address while you verify it",
+    kept: "At most 1 hour",
+  },
+  {
+    what: "Your wishlist and your light or dark theme",
+    kept: "Until you clear your browser data",
+  },
+];
+
+export default async function PrivacyPolicyPage({
+  params,
+}: {
+  params: Promise<{ countryCode: string }>;
+}) {
+  const { countryCode } = await params;
+
+  return (
+    <InfoPage
+      countryCode={countryCode}
+      title="Privacy Policy"
+      intro={`This page explains which personal details ${BRANDING.title} collects, what we use them for, and what is saved in your browser.`}
+    >
+      <h2>What we collect</h2>
+      <ul>
+        <li>
+          <strong>When you order:</strong> your name, email address, phone
+          number, delivery address, billing address and what you bought. This is
+          the same with or without an account.
+        </li>
+        <li>
+          <strong>When you create an account:</strong> your name, email address,
+          phone number and password. We store the password in a scrambled form
+          that we can&apos;t read. Your account also keeps your orders and the
+          addresses you save.
+        </li>
+        <li>
+          <strong>When you join the newsletter:</strong> your email address.
+        </li>
+        <li>
+          <strong>When you contact us:</strong> your name, email address and
+          message. The contact form opens the message in your own email app, and
+          we receive it only when you send it.
+        </li>
+      </ul>
+      <p>
+        You pay in cash on delivery, so we don&apos;t ask for card or bank
+        details.
+      </p>
+
+      <h2>What we use it for</h2>
+      <ul>
+        <li>
+          We use your order details to prepare and deliver your order, collect
+          the payment and answer your questions. The courier gets the name,
+          phone number and address it needs to deliver the parcel.
+        </li>
+        <li>
+          We use your account details to sign you in, fill in your address at
+          checkout and show your orders.
+        </li>
+        <li>
+          We use your newsletter email address to send news about new products,
+          restocks and member prices. You can unsubscribe at any time by{" "}
+          <Link href={`/${countryCode}/contact`}>contacting us</Link>.
+        </li>
+      </ul>
+
+      <h2>What is saved in your browser</h2>
+      <p>
+        We use cookies and browser storage only to make the store work. The site
+        has no advertising or analytics trackers.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">What</th>
+            <th scope="col">How long</th>
+          </tr>
+        </thead>
+        <tbody>
+          {BROWSER_STORAGE.map(({ what, kept }) => (
+            <tr key={what}>
+              <th scope="row">{what}</th>
+              <td>{kept}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2>Who can open your order page</h2>
+      <p>
+        If you order with an account, only you can open the order, after signing
+        in. If you order as a guest, anyone with the link to your confirmation
+        page can open it. That page shows your name, city and items, but hides
+        your street and phone number.
+      </p>
+
+      <h2>Changing or deleting your details</h2>
+      <p>
+        You can change your name, phone number, password and saved addresses in{" "}
+        <Link href={`/${countryCode}/account`}>your account</Link>. For anything
+        else, such as a new email address or deleting your account,{" "}
+        <Link href={`/${countryCode}/contact`}>contact us</Link>.
+      </p>
+    </InfoPage>
+  );
+}

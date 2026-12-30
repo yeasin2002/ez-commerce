@@ -219,6 +219,26 @@ export default function RegisterPage({ params }: PageProps) {
           </Button>
         </div>
 
+        <p className="text-[11px] text-muted-foreground text-center">
+          By creating an account, you agree to our{" "}
+          <Link
+            href={`/${countryCode}/terms-and-conditions`}
+            target="_blank"
+            className="text-foreground underline hover:no-underline transition-all"
+          >
+            Terms and Conditions
+          </Link>{" "}
+          and{" "}
+          <Link
+            href={`/${countryCode}/privacy-policy`}
+            target="_blank"
+            className="text-foreground underline hover:no-underline transition-all"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
+
         {/* Sign In Link */}
         <p className="text-xs text-muted-foreground text-center mt-4">
           Already have an account?{" "}

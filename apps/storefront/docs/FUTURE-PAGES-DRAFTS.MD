@@ -32,7 +32,6 @@ These pages are already created in `apps/storefront/src/app` and contain layouts
 | **Forgot Password** (`/forgot-password`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/forgot-password/page.tsx) | Password recovery email form. |
 | **OTP Verification** (`/otp`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/otp/page.tsx) | One-Time Password verification boilerplate. |
 | **Verify Email** (`/verify-email`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/verify-email/page.tsx) | Email confirmation link landing page boilerplate. |
-| **Verify Phone** (`/verify-phone`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/verify-phone/page.tsx) | Phone confirmation landing page boilerplate. |
 
 ### 🔴 Missing Routes (To Be Created)
 These pages exist in the `storefront-template` reference project and must be built in `apps/storefront` to complete the customer journey.

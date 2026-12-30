@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import React from "react";
 import LoadError from "@/feature/checkout/LoadError";
 import { Sidebar } from "@/feature/account/sidebar";
 import { retrieveCustomer } from "@/lib/data/customer";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  description: "Your orders, addresses and account details.",
+  robots: { index: false },
+};
 
 interface AccountLayoutProps {
   children: React.ReactNode;

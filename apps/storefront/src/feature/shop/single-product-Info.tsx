@@ -4,6 +4,7 @@ import { WishlistButton } from "@/components/shared/wishlist-button";
 import { useAddToCart, useCart } from "@lib/hooks/api/use-cart";
 import { PRODUCT_KEYS, useLiveProduct } from "@lib/hooks/api/use-products";
 import { getProductPrice } from "@lib/util/get-product-price";
+import { findVariant, getDefaultOptions } from "@lib/util/product";
 import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { HttpTypes } from "@medusajs/types";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,15 +27,7 @@ export function SingleProductInfo({
 
   const [selectedOptions, setSelectedOptions] = useState<
     Record<string, string>
-  >(() => {
-    const initial: Record<string, string> = {};
-    product.options?.forEach((opt) => {
-      if (opt.values?.[0]?.value) {
-        initial[opt.id] = opt.values[0].value;
-      }
-    });
-    return initial;
-  });
+  >(() => getDefaultOptions(product));
 
   const [quantity, setQuantity] = useState(1);
   const [addedToast, setAddedToast] = useState(false);
@@ -45,9 +38,7 @@ export function SingleProductInfo({
   const { data: cart } = useCart();
 
   // Find active variant matching selected options
-  const selectedVariant = product.variants?.find((v) =>
-    v.options?.every((opt) => selectedOptions[opt.option_id!] === opt.value),
-  );
+  const selectedVariant = findVariant(product, selectedOptions);
 
   // Units already in the cart count against the stock
   const available = selectedVariant ? getAvailableQuantity(selectedVariant) : 0;

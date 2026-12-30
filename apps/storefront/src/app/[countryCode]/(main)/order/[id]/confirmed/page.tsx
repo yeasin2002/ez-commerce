@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AddressLines, MASKED } from "@/feature/checkout/AddressLines";
 import { LineItems } from "@/feature/checkout/LineItems";
 import { DetailBlock } from "@/feature/checkout/ReviewStep";
@@ -8,6 +9,12 @@ import { retrieveOrder } from "@lib/data/orders";
 import { convertToLocale } from "@lib/util/money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Your Order",
+  description: "The items, total and delivery details of your order.",
+  robots: { index: false },
+};
 
 export default async function OrderConfirmedPage({
   params,

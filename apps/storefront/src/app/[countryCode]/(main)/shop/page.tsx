@@ -1,6 +1,13 @@
 import { ShopContent } from "@/feature/shop/ShopContent";
 import { ShopSidebar } from "@/feature/shop/ShopSidebar";
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Shop All Products",
+  description:
+    "Browse every product and filter by category, price and availability.",
+};
 
 export default async function ShopPage(props: {
   params: Promise<{ countryCode: string }>;

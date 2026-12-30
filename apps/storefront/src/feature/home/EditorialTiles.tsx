@@ -5,21 +5,21 @@ const TILES = [
   {
     title: "Anticipated Matchup",
     caption: "El Clásico Kits — Shop the Rivalry",
-    query: "category=club-jerseys",
+    path: "categories/club-jerseys",
     image:
       "https://images.unsplash.com/photo-1518604666860-9ed391f76460?w=1000&q=80",
   },
   {
     title: "The Playmakers",
     caption: "Signature editions from top scorers",
-    query: "collection=best-sellers",
+    path: "collections/best-sellers",
     image:
       "https://images.unsplash.com/photo-1552667466-07770ae110d0?w=1000&q=80",
   },
   {
     title: "Champions of Europe",
     caption: "UCL winners' collection",
-    query: "collection=retro-legends",
+    path: "collections/retro-legends",
     image:
       "https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?w=1000&q=80",
   },
@@ -32,7 +32,7 @@ export function EditorialTiles({ countryCode }: { countryCode: string }) {
         {TILES.map((t) => (
           <Link
             key={t.title}
-            href={`/${countryCode}/shop?${t.query}`}
+            href={`/${countryCode}/${t.path}`}
             className="group relative aspect-[3/4] overflow-hidden bg-ink"
           >
             <Image

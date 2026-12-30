@@ -27,11 +27,12 @@ export const listCategories = async (query?: Record<string, unknown>) => {
     .then(({ product_categories }) => product_categories);
 };
 
-export const getCategoryByHandle = async (categoryHandle: string[]) => {
-  const handle = `${categoryHandle.join("/")}`;
-
+export const getCategoryByHandle = async (
+  handle: string,
+): Promise<HttpTypes.StoreProductCategory | undefined> => {
   const next = {
     ...(await getCacheOptions("categories")),
+    revalidate: 300,
   };
 
   return sdk.client
@@ -39,8 +40,9 @@ export const getCategoryByHandle = async (categoryHandle: string[]) => {
       `/store/product-categories`,
       {
         query: {
-          fields: "*category_children, *products",
+          fields: "id,name,handle,description",
           handle,
+          limit: 1,
         },
         next,
         cache: "force-cache",

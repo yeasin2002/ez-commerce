@@ -4,6 +4,34 @@ import { HttpTypes } from "@medusajs/types";
 export const getProductLookup = (handleOrId: string) =>
   handleOrId.startsWith("prod_") ? { id: handleOrId } : { handle: handleOrId };
 
+/** The options selected when the product page opens: the first of each. */
+export const getDefaultOptions = (
+  product: HttpTypes.StoreProduct,
+): Record<string, string> =>
+  Object.fromEntries(
+    (product.options ?? []).flatMap(({ id, values }) =>
+      values?.[0]?.value ? [[id, values[0].value]] : [],
+    ),
+  );
+
+/** The variant with these values, by option ID. */
+export const findVariant = (
+  product: HttpTypes.StoreProduct,
+  selectedOptions: Record<string, string>,
+) =>
+  product.variants?.find((variant) =>
+    variant.options?.every(
+      (option) => selectedOptions[option.option_id!] === option.value,
+    ),
+  );
+
+export const getProductImages = (product: HttpTypes.StoreProduct): string[] => {
+  const images = product.images?.map(({ url }) => url) ?? [];
+  return images.length === 0 && product.thumbnail
+    ? [product.thumbnail]
+    : images;
+};
+
 export const isSimpleProduct = (product: HttpTypes.StoreProduct): boolean => {
   return (
     product.options?.length === 1 && product.options[0].values?.length === 1
@@ -15,7 +43,7 @@ export const getProductTeam = (product: HttpTypes.StoreProduct): string => {
     (product.metadata?.team as string) ||
     (product.metadata?.teamName as string) ||
     product.subtitle ||
-    "Sportswear"
+    ""
   );
 };
 

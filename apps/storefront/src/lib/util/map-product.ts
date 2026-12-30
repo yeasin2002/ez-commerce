@@ -16,7 +16,7 @@ export function mapStoreProductToProduct(
       (product.metadata?.team as string) ||
       (product.metadata?.teamName as string) ||
       product.subtitle ||
-      "Sportswear",
+      "",
     price: cheapestPrice?.calculated_price_number ?? 0,
     original: cheapestPrice?.original_price_number ?? undefined,
     calculatedPrice: cheapestPrice?.calculated_price ?? undefined,

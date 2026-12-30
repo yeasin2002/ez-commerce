@@ -1,7 +1,10 @@
-"use client";
-
+import type { Metadata } from "next";
 import Image from "next/image";
 import React from "react";
+
+export const metadata: Metadata = {
+  robots: { index: false },
+};
 
 interface AuthLayoutProps {
   children: React.ReactNode;

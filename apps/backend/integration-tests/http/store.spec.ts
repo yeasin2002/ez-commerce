@@ -1,4 +1,9 @@
 import { Modules } from "@medusajs/framework/utils";
+import {
+  createOrderFulfillmentWorkflow,
+  createOrderShipmentWorkflow,
+  requestOrderTransferWorkflow,
+} from "@medusajs/medusa/core-flows";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import seed from "../../src/migration-scripts/initial-data-seed";
 
@@ -172,6 +177,7 @@ medusaIntegrationTestRunner({
         "*payment_collections.payment_sessions",
         "*fulfillments.delivery_address",
         "*shipping_address.customer",
+        "+discount_subtotal,+canceled_at,*fulfillments,*fulfillments.labels,fulfillments.labels.tracking_number",
       ])("doesn't leak guest contact details through fields=%s", async (fields) => {
         const orderId = await createOrder();
         const res = await get(`/store/orders/${orderId}?fields=${encodeURIComponent(fields)}`);
@@ -230,12 +236,153 @@ medusaIntegrationTestRunner({
         const other = await createCustomer("other@example.com");
         const orderId = await createOrder(owner);
 
+        // Medusa refuses this since 2.24.2
         const requested = await post(`/store/orders/${orderId}/transfer/request`, {}, other);
-        expect(requested.data).toEqual({ order: { id: orderId } });
+        expect(requested.status).toBe(400);
+        expect(requested.data).toEqual({ type: "not_allowed", message: expect.any(String) });
+        expect(requested.data.message).not.toContain("@");
 
+        // An admin can still start one, and the receiving customer can cancel it
+        const { data } = await get("/store/customers/me", other);
+        await requestOrderTransferWorkflow(getContainer()).run({
+          input: { order_id: orderId, customer_id: data.customer.id, logged_in_user: "user_test" },
+        });
         const cancelled = await post(`/store/orders/${orderId}/transfer/cancel`, {}, other);
         expect(cancelled.status).toBe(200);
         expect(cancelled.data).toEqual({ order: { id: orderId } });
+      });
+    });
+
+    // Medusa drops a field that isn't on the route's list without an error. The fields values are
+    // the ones the storefront sends, so a dropped field fails here first.
+    describe("fields the storefront reads", () => {
+      it("returns the cart fields", async () => {
+        const token = await createCustomer("cart-fields@example.com");
+        const cartId = await createCart(DHAKA, token);
+        const [option] = await listOptions(cartId);
+        await post(`/store/carts/${cartId}/shipping-methods`, { option_id: option.id }, token);
+        await post("/store/payment-collections", { cart_id: cartId }, token);
+
+        // retrieveCart in src/lib/data/cart.ts
+        const { data } = await get(
+          `/store/carts/${cartId}?fields=*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, %2Bitems.total, *promotions, %2Bshipping_methods.name, %2Bcustomer.has_account`,
+          token
+        );
+
+        expect(data.cart).toMatchObject({
+          email: "buyer@example.com",
+          customer: { has_account: true },
+          region: { id: regionId, countries: [expect.objectContaining({ iso_2: "bd" })] },
+          promotions: [],
+          shipping_address: { province: DHAKA, phone: PHONE },
+          shipping_methods: [{ name: expect.any(String), amount: option.amount }],
+          payment_collection: { payment_sessions: [] },
+          item_subtotal: expect.any(Number),
+          discount_total: 0,
+          shipping_total: option.amount,
+          total: expect.any(Number),
+        });
+        expect(data.cart.items[0]).toMatchObject({
+          variant_id: variantId,
+          quantity: 1,
+          product_title: expect.any(String),
+          unit_price: expect.any(Number),
+          total: expect.any(Number),
+          product: { id: expect.any(String), handle: expect.any(String) },
+          variant: { id: variantId, title: expect.any(String) },
+        });
+        expect(data.cart.items[0]).toHaveProperty("thumbnail");
+      });
+
+      it("returns the order fields, with tracking numbers", async () => {
+        const token = await createCustomer("order-fields@example.com");
+        const orderId = await createOrder(token);
+        const container = getContainer();
+        const order = await container
+          .resolve(Modules.ORDER)
+          .retrieveOrder(orderId, { relations: ["items"] });
+        const items = order.items!.map(({ id }) => ({ id, quantity: 1 }));
+        const { result: fulfillment } = await createOrderFulfillmentWorkflow(container).run({
+          input: { order_id: orderId, items },
+        });
+        const label = {
+          tracking_number: "TRACK-1",
+          tracking_url: "https://example.com/TRACK-1",
+          label_url: "https://example.com/label",
+        };
+        await createOrderShipmentWorkflow(container).run({
+          input: { order_id: orderId, fulfillment_id: fulfillment.id, items, labels: [label] },
+        });
+
+        // ORDER_FIELDS in the order details page
+        const details = await get(
+          `/store/orders?id=${orderId}&order=-created_at&fields=%2Bitem_subtotal,%2Bshipping_subtotal,%2Bdiscount_subtotal,%2Btax_total,%2Bcanceled_at,*items,*shipping_address,*billing_address,*shipping_methods,*fulfillments,*fulfillments.labels`,
+          token
+        );
+        expect(details.data.orders).toHaveLength(1);
+        expect(details.data.orders[0]).toMatchObject({
+          id: orderId,
+          total: expect.any(Number),
+          item_subtotal: expect.any(Number),
+          shipping_subtotal: expect.any(Number),
+          discount_subtotal: 0,
+          tax_total: expect.any(Number),
+          canceled_at: null,
+          payment_status: expect.any(String),
+          fulfillment_status: "shipped",
+          items: [{ variant_id: variantId, quantity: 1, total: expect.any(Number) }],
+          shipping_address: { phone: PHONE },
+          billing_address: { phone: PHONE },
+          shipping_methods: [{ name: expect.any(String) }],
+          fulfillments: [
+            {
+              canceled_at: null,
+              labels: [
+                {
+                  id: expect.any(String),
+                  tracking_number: label.tracking_number,
+                  tracking_url: label.tracking_url,
+                },
+              ],
+            },
+          ],
+        });
+
+        // listOrders in src/lib/data/orders.ts
+        const list = await get(
+          "/store/orders?limit=10&offset=0&order=-created_at&fields=*items,%2Bitems.metadata,*items.variant,*items.product",
+          token
+        );
+        expect(list.data.orders[0]).toMatchObject({
+          id: orderId,
+          display_id: expect.any(Number),
+          total: expect.any(Number),
+          items: [{ product: { id: expect.any(String) }, variant: { id: variantId } }],
+        });
+
+        // The label also carries a link to the printable address label
+        const guestOrderId = await createOrder();
+        const guest = await get(
+          `/store/orders/${guestOrderId}?fields=*fulfillments,*fulfillments.labels`
+        );
+        expect(JSON.stringify(guest.data)).not.toContain("labels");
+      });
+
+      it("returns the customer fields", async () => {
+        const token = await createCustomer("customer-fields@example.com");
+        const orderId = await createOrder(token);
+
+        // retrieveCustomer in src/lib/data/customer.ts
+        const { data } = await get(
+          "/store/customers/me?fields=%2Borders.id,%2Borders.is_draft_order",
+          token
+        );
+        expect(data.customer).toMatchObject({
+          email: "customer-fields@example.com",
+          has_account: true,
+          addresses: [],
+          orders: [{ id: orderId, is_draft_order: false }],
+        });
       });
     });
 

@@ -42,7 +42,7 @@ It operates seamlessly as both a **responsive web application** and a **native m
     - Profile Information (`/account/profile`)
     - Security & Password Management (`/account/security`)
 - **Authentication**:
-  - Dedicated auth route group (`(auth)`) supporting Login, Register, Forgot Password, Email Verification, Phone Verification, and Social Auth buttons.
+  - Dedicated auth route group (`(auth)`) supporting Login, Register, Forgot Password, Email Verification, and Social Auth buttons.
 - **Multi-Region & Localization**:
   - URL-prefixed country routing (e.g. `/[countryCode]/shop`, default `bd`).
   - Region detection via URL segment, edge headers (Cloudflare `cf.country`, Vercel `x-vercel-ip-country`), and cookies.
@@ -79,8 +79,7 @@ apps/storefront/
     │       │   ├── login/
     │       │   ├── register/
     │       │   ├── forgot-password/
-    │       │   ├── verify-email/
-    │       │   └── verify-phone/
+    │       │   └── verify-email/
     │       ├── (checkout)/    # Checkout flow route group
     │       │   ├── layout.tsx
     │       │   └── checkout/

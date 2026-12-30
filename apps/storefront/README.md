@@ -10,7 +10,7 @@ A modern, high-performance direct-to-consumer (DTC) e-commerce storefront built 
 - **Modern Commerce UI**: Editorial, high-contrast monochrome design system with semantic accents, fluid typography, and brand-mandated pill-shaped buttons.
 - **Product Catalog & Discovery**: Product listing with dynamic filtering (category, price, size, color), search refinement, and rich product detail pages with variant selection.
 - **Cart & Checkout**: Slide-out cart drawer, dedicated cart page, free shipping progress indicator, promo code support, and multi-step checkout supporting Cash on Delivery & Stripe.
-- **Customer Portal & Auth**: Complete account center (order tracking, addresses, profile & avatar upload, security, notification settings) and auth flows (Login, Register, Forgot Password, OTP, Email/Phone Verification).
+- **Customer Portal & Auth**: Complete account center (order tracking, addresses, profile & avatar upload, security, notification settings) and auth flows (Login, Register, Forgot Password, OTP, Email Verification).
 - **Native Mobile App (Capacitor 7)**: Hybrid native support on Android & iOS with native haptic feedback, safe area insets, status bar syncing, splash screen management, hardware back button routing, and mobile bottom navigation.
 - **Hybrid Data Layer**: Next.js Server Actions (`lib/data/`) for server-rendered data and mutations, paired with TanStack Query v5 (`lib/hooks/api/`) and URL query state (`nuqs`) for snappy client interactivity.
 

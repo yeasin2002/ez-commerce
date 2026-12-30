@@ -33,7 +33,7 @@ export function Hero({ countryCode }: { countryCode: string }) {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              href={`/${countryCode}/shop?collection=new-arrivals`}
+              href={`/${countryCode}/collections/new-arrivals`}
               className="inline-flex h-12 items-center gap-2 rounded-pill bg-canvas px-7 text-sm font-medium text-ink transition-transform hover:scale-[1.02]"
             >
               Shop New Arrivals <ArrowRight className="h-4 w-4" />

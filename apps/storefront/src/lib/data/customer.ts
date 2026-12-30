@@ -92,7 +92,7 @@ export const retrieveCustomer =
       .fetch<{ customer: CustomerWithOrders }>(`/store/customers/me`, {
         method: "GET",
         query: {
-          fields: "*orders",
+          fields: "+orders.id,+orders.is_draft_order",
         },
         headers,
         cache: "no-store",
@@ -371,22 +371,6 @@ export async function resendVerificationCode(
         success: false,
         error: "We couldn't request a new code. Please sign in again.",
       };
-}
-
-// Verify phone code
-export async function verifyPhoneCode(
-  code: string,
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    await sdk.auth.verification.confirm({
-      code: code?.trim(),
-      code_provider: "phone",
-    });
-    return { success: true };
-  } catch (error) {
-    console.warn("[Phone Verification Notice]", error);
-    return { success: false, error: "Invalid verification code" };
-  }
 }
 
 export async function signout(countryCode: string) {

@@ -36,7 +36,7 @@ export function CategoryStrip({
           {categories.map((c) => (
             <Link
               key={c.id}
-              href={`/${countryCode}/shop?category=${c.handle}`}
+              href={`/${countryCode}/categories/${c.handle}`}
               className="group flex flex-col items-center gap-3 text-center"
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-pill bg-cloud ring-1 ring-hairline-soft">

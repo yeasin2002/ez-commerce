@@ -22,13 +22,21 @@ const FILTERS = {
   inStock: parseAsBoolean.withDefault(false),
 };
 
+/** What a category or collection page fixes. It overrides the URL. */
+export type ShopScope = { categoryId?: string; collectionId?: string };
+
 const getSize = (variant: HttpTypes.StoreProductVariant) =>
   variant.options?.find((o) => o.option?.title?.toLowerCase() === "size")
     ?.value;
 
 /** The shop filters from the URL and the products that match them. */
-export function useShopProducts(countryCode: string) {
-  const [filters, setFilters] = useQueryStates(FILTERS);
+export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
+  const [urlFilters, setFilters] = useQueryStates(FILTERS);
+  const filters = {
+    ...urlFilters,
+    category: scope.categoryId ? null : urlFilters.category,
+    collection: scope.collectionId ? null : urlFilters.collection,
+  };
   const { size: sizes, minPrice, maxPrice, inStock } = filters;
 
   const categories = useCategories();
@@ -46,8 +54,13 @@ export function useShopProducts(countryCode: string) {
     {
       q: filters.q.trim(),
       // An unknown handle is passed on as is, which matches no products
-      categoryId: category?.id ?? filters.category ?? undefined,
-      collectionId: collection.data?.id ?? filters.collection ?? undefined,
+      categoryId:
+        scope.categoryId ?? category?.id ?? filters.category ?? undefined,
+      collectionId:
+        scope.collectionId ??
+        collection.data?.id ??
+        filters.collection ??
+        undefined,
     },
     !isResolving,
   );

@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import { PasswordForm } from "@/feature/account";
+
+export const metadata: Metadata = {
+  title: "Security Settings",
+};
 
 export default function SecuritySettingsPage() {
   return (

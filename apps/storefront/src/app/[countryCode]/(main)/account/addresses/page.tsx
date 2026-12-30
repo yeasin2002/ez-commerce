@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { AddressBook } from "@/feature/account";
 import { retrieveCustomer } from "@/lib/data/customer";
 import { listRegions } from "@/lib/data/regions";
+
+export const metadata: Metadata = {
+  title: "Your Addresses",
+};
 
 interface PageProps {
   params: Promise<{

@@ -46,7 +46,7 @@ export function HeaderSearch({ className }: { className?: string }) {
         name="q"
         defaultValue={query ?? ""}
         aria-label="Search products"
-        placeholder="Search jerseys, teams, players"
+        placeholder="Search products"
         className="w-full bg-transparent text-sm placeholder:text-mute outline-none"
       />
     </form>

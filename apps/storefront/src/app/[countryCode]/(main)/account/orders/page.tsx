@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import {
   formatOrderDate,
@@ -21,6 +22,10 @@ interface PageProps {
     page?: string;
   }>;
 }
+
+export const metadata: Metadata = {
+  title: "Your Orders",
+};
 
 export default async function OrderHistoryPage({
   params,

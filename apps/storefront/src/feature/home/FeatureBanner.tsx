@@ -43,13 +43,13 @@ export function FeatureBanner({ countryCode }: { countryCode: string }) {
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
-              href={`/${countryCode}/shop?collection=world-cup-2026`}
+              href={`/${countryCode}/collections/world-cup-2026`}
               className="inline-flex h-12 items-center gap-2 rounded-pill bg-ink px-6 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
             >
               Shop the World Cup <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
-              href={`/${countryCode}/shop?category=national-teams`}
+              href={`/${countryCode}/categories/national-teams`}
               className="inline-flex h-12 items-center rounded-pill border border-ink px-6 text-sm font-medium text-ink transition-colors hover:bg-ink hover:text-canvas"
             >
               See Every Team

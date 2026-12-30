@@ -10,18 +10,28 @@ const COLS = [
   {
     title: "Shop",
     links: [
-      { label: "New Arrivals", to: "/shop?collection=new-arrivals" },
-      { label: "Best Sellers", to: "/shop?collection=best-sellers" },
-      { label: "National Teams", to: "/shop?category=national-teams" },
-      { label: "Club Kits", to: "/shop?category=club-jerseys" },
-      { label: "Retro", to: "/shop?category=retro-classics" },
+      { label: "New Arrivals", to: "/collections/new-arrivals" },
+      { label: "Best Sellers", to: "/collections/best-sellers" },
+      { label: "National Teams", to: "/categories/national-teams" },
+      { label: "Club Kits", to: "/categories/club-jerseys" },
+      { label: "Retro", to: "/categories/retro-classics" },
     ],
   },
   {
     title: "Help",
     links: [
       { label: "Contact", to: "/contact" },
-      { label: "Track Order", to: "/account/orders" },
+      { label: "Track Order", to: "/track-order" },
+      { label: "Shipping Policy", to: "/shipping-policy" },
+      { label: "Return Policy", to: "/return-policy" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "About Us", to: "/about" },
+      { label: "Terms and Conditions", to: "/terms-and-conditions" },
+      { label: "Privacy Policy", to: "/privacy-policy" },
     ],
   },
 ];
@@ -33,8 +43,8 @@ export function Footer() {
   return (
     <footer className="border-t border-hairline-soft bg-canvas pt-16">
       <div className="container-page">
-        <div className="grid gap-12 md:grid-cols-[1.5fr_repeat(2,1fr)]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-[1.5fr_repeat(3,1fr)] md:gap-x-12">
+          <div className="col-span-2 md:col-span-1">
             <Image
               width={200}
               height={200}
@@ -62,9 +72,9 @@ export function Footer() {
 
           {COLS.map((col) => (
             <div key={col.title}>
-              <h4 className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-ink">
+              <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-ink">
                 {col.title}
-              </h4>
+              </h2>
               <ul className="space-y-3">
                 {col.links.map((l) => (
                   <li key={l.label}>

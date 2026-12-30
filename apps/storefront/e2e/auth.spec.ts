@@ -177,21 +177,9 @@ test("a signed-in customer skips the login page", async ({ page }) => {
   await expect(page).toHaveURL("/bd/account");
 });
 
-test("phone and email codes are only accepted by the backend (QF-05, 06, 08, 10)", async ({
+test("a new email code is refused without a sign-in (QF-08, 10)", async ({
   page,
 }) => {
-  await page.goto("/bd/verify-phone?phone=01711000111");
-  for (const code of ["0000", "123456"]) {
-    await page.getByPlaceholder("Verification code").fill(code);
-    await page.getByRole("button", { name: "Verify Phone" }).click();
-    await expect(page.getByText("Invalid verification code")).toBeVisible();
-    await expect(page.getByText("Verified!")).toHaveCount(0);
-  }
-  await page.getByRole("button", { name: "Resend Code?" }).click();
-  await expect(
-    page.getByText("Sending codes by phone isn't available yet."),
-  ).toBeVisible();
-
   await page.goto("/bd/verify-email?email=nobody@example.com");
   await page.getByRole("button", { name: "Resend Code?" }).click();
   await expect(

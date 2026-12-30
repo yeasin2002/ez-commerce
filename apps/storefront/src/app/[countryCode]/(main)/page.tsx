@@ -10,13 +10,7 @@ import { ProductGrid } from "@/feature/home/ProductGrid";
 import { ValueProps } from "@/feature/home/ValueProps";
 import { listCategories } from "@lib/data/categories";
 import { listCollectionProducts } from "@lib/data/products";
-
-// One unavailable list must not take down the whole homepage.
-const orEmpty = <T,>(list: Promise<T[]>): Promise<T[]> =>
-  list.catch((error) => {
-    console.error("[Homepage]", error);
-    return [];
-  });
+import { orEmpty } from "@lib/util/or-empty";
 
 export default async function HomePage({
   params,
@@ -25,7 +19,7 @@ export default async function HomePage({
 }) {
   const { countryCode } = await params;
   const [categories, bestSellers, newArrivals] = await Promise.all([
-    orEmpty(listCategories({ fields: "id,name,handle,products.thumbnail" })),
+    orEmpty(listCategories({ fields: "id,name,handle,*products" })),
     orEmpty(listCollectionProducts("best-sellers", countryCode)),
     orEmpty(listCollectionProducts("new-arrivals", countryCode)),
   ]);
@@ -41,7 +35,7 @@ export default async function HomePage({
         title="Best Sellers"
         subtitle="This month's most-worn kits."
         products={bestSellers}
-        viewAllHref={`/${countryCode}/shop?collection=best-sellers`}
+        viewAllHref={`/${countryCode}/collections/best-sellers`}
       />
       <EditorialTiles countryCode={countryCode} />
       <Marquee />
@@ -50,7 +44,7 @@ export default async function HomePage({
         title="New Arrivals"
         subtitle="Fresh drops, straight from the pitch."
         products={newArrivals}
-        viewAllHref={`/${countryCode}/shop?collection=new-arrivals`}
+        viewAllHref={`/${countryCode}/collections/new-arrivals`}
       />
       <InstagramGrid />
       <FAQ />

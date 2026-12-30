@@ -1,12 +1,17 @@
+import { JsonLd } from "@/components/shared/json-ld";
 import { ProductGridSkeleton } from "@/feature/home/ProductGrid";
 import { ProductAccordions } from "@/feature/shop/product-accordions";
+import { Breadcrumbs } from "@/feature/shop/Breadcrumbs";
 import { ProductGallery } from "@/feature/shop/ProductGallery";
 import { PromoMarquee } from "@/feature/shop/PromoMarquee";
 import { RelatedProducts } from "@/feature/shop/RelatedProducts";
 import { SingleProductInfo } from "@/feature/shop/single-product-Info";
-import { BRANDING } from "@/config";
+import { listCategories } from "@lib/data/categories";
 import { retrieveProduct } from "@lib/data/products";
 import { getRegion } from "@lib/data/regions";
+import { getProductJsonLd } from "@lib/util/json-ld";
+import { orEmpty } from "@lib/util/or-empty";
+import { getProductImages } from "@lib/util/product";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,47 +26,54 @@ export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
   const { countryCode, id } = await params;
-  const product = await retrieveProduct(id, countryCode);
+  const product = await retrieveProduct(decodeURIComponent(id), countryCode);
   if (!product) return {};
 
   return {
-    title: `${product.title} | ${BRANDING.title}`,
-    description: product.description ?? undefined,
+    title: product.title,
+    description: product.description || undefined,
+    // Older links open the same page by product ID
+    alternates: { canonical: `/${countryCode}/shop/${product.handle}` },
     openGraph: { images: product.thumbnail ? [product.thumbnail] : [] },
   };
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { countryCode, id } = await params;
-  const [product, region] = await Promise.all([
-    retrieveProduct(id, countryCode),
+  const [product, region, categories] = await Promise.all([
+    retrieveProduct(decodeURIComponent(id), countryCode),
     getRegion(countryCode),
+    orEmpty(listCategories({ fields: "id,name,handle" })),
   ]);
   if (!product) notFound();
 
-  const images = product.images?.map(({ url }) => url) ?? [];
-  if (images.length === 0 && product.thumbnail) images.push(product.thumbnail);
+  // Only public categories are listed, a product can be in others as well
+  const category = categories.find((c) =>
+    product.categories?.some(({ id }) => id === c.id),
+  );
 
   return (
     <div className="py-8">
+      <JsonLd data={getProductJsonLd(product, countryCode)} />
       <div className="container-page mb-8 flex items-center justify-between gap-4 border-b border-hairline-soft pb-4 text-xs text-mute">
-        <nav className="flex min-w-0 items-center gap-2">
-          <Link
-            href={`/${countryCode}`}
-            className="transition-colors hover:text-ink"
-          >
-            Home
-          </Link>
-          <span>/</span>
-          <Link
-            href={`/${countryCode}/shop`}
-            className="transition-colors hover:text-ink"
-          >
-            Shop
-          </Link>
-          <span>/</span>
-          <span className="truncate font-medium text-ink">{product.title}</span>
-        </nav>
+        <Breadcrumbs
+          items={[
+            { name: "Home", path: `/${countryCode}` },
+            { name: "Shop", path: `/${countryCode}/shop` },
+            ...(category
+              ? [
+                  {
+                    name: category.name,
+                    path: `/${countryCode}/categories/${category.handle}`,
+                  },
+                ]
+              : []),
+            {
+              name: product.title,
+              path: `/${countryCode}/shop/${product.handle}`,
+            },
+          ]}
+        />
         <Link
           href={`/${countryCode}/shop`}
           className="flex shrink-0 items-center gap-1 transition-colors hover:text-ink"
@@ -71,7 +83,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
       </div>
 
       <div className="container-page grid grid-cols-1 gap-12 pb-16 lg:grid-cols-2 lg:gap-16">
-        <ProductGallery images={images} name={product.title} />
+        <ProductGallery
+          images={getProductImages(product)}
+          name={product.title}
+        />
         <SingleProductInfo initialProduct={product} regionId={region?.id} />
         <ProductAccordions product={product} />
       </div>

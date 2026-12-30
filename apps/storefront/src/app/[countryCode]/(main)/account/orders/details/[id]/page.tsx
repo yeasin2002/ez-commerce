@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   AddressLines,
   formatOrderDate,
@@ -18,6 +19,10 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Order Details",
+};
 
 interface PageProps {
   params: Promise<{

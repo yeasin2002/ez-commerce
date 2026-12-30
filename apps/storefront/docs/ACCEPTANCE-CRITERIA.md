@@ -26,12 +26,6 @@ Order of delivery: A (quick fixes), B (checkout), C (account), D (discovery).
 | QF-03 | After logout, the cart badge and drawer show an empty cart without a manual reload. | CODE: `signout` removes the cart cookie; PROP for the UI refresh |
 | QF-04 | If the backend logout call fails, the local session is still removed and the customer still reaches login. | CODE: `signout` |
 
-### Phone verification
-| ID | Criterion | Source |
-| --- | --- | --- |
-| QF-05 | A code is accepted only when the backend confirms it. Any other code, such as `0000` or `123456`, shows an error and no "Verified" screen. | OWN scope; CODE: `verifyPhoneCode` accepts any code of 4+ characters |
-| QF-06 | While no SMS provider exists, the page does not say a code was sent, and Resend does not report success. | OWN scope; CODE: the page's resend is a timer |
-
 ### Resend code
 | ID | Criterion | Source |
 | --- | --- | --- |
@@ -240,7 +234,7 @@ Order of delivery: A (quick fixes), B (checkout), C (account), D (discovery).
 | OQ-04 | Will free shipping or "Buy 3 Get 1 Free" be offered? If so, at what threshold? | QF-18 |
 | OQ-05 | May anyone holding a guest order's confirmation link see its address and phone number, or should access be limited to the same browser? | CHK-33, CHK-35 |
 | OQ-06 | COD has no email or SMS confirmation. Will staff phone customers to confirm, and is there a maximum COD value or blocked area? | CHK-18, CHK-32 |
-| OQ-07 | Will an email or SMS service be added before launch? Without one, customers cannot reset a forgotten password or verify email or phone. Should those pages be hidden? | QF-05 to QF-10 |
+| OQ-07 | Will an email service be added before launch? Without one, customers cannot reset a forgotten password or verify their email. Should those pages be hidden? | QF-07 to QF-10 |
 | OQ-08 | Minimum password length: 6 or 8? | ACC-26 |
 | OQ-09 | Are prices VAT-inclusive? Cart and checkout say "Inclusive of VAT", but the seed defines no tax rate. | CHK-02, CHK-30 |
 | OQ-10 | Are date of birth, gender and profile photo needed? | ACC-23 |

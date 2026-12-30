@@ -240,7 +240,8 @@ export default function ContactUsPage() {
                   <span className="text-xs text-charcoal dark:text-stone leading-snug">
                     I agree to the{" "}
                     <Link
-                      href={`/${countryCode}`}
+                      href={`/${countryCode}/privacy-policy`}
+                      target="_blank"
                       className="underline hover:text-ink dark:hover:text-foreground transition-colors"
                     >
                       Privacy Policy

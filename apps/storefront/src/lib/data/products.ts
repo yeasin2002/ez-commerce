@@ -11,6 +11,9 @@ import { getCollectionByHandle } from "./collections";
 import { getAuthHeaders, getCacheOptions } from "./cookies";
 import { getRegion, retrieveRegion } from "./regions";
 
+const PRODUCT_FIELDS =
+  "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags,";
+
 type ProductListQueryParams = (HttpTypes.FindParams &
   HttpTypes.StoreProductListParams) & {
   options?: string[];
@@ -73,8 +76,7 @@ export const listProducts = async ({
           limit,
           offset,
           region_id: region?.id,
-          fields:
-            "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags,",
+          fields: PRODUCT_FIELDS,
           ...queryParams,
         },
         headers,
@@ -174,6 +176,30 @@ export const listCollectionProducts = async (
   return response.products;
 };
 
+/** Every product of a category or collection, or of the whole store. */
+export const listAllProducts = async (
+  countryCode: string,
+  queryParams?: ProductListQueryParams,
+): Promise<HttpTypes.StoreProduct[]> => {
+  const products: HttpTypes.StoreProduct[] = [];
+  let pageParam: number | null = 1;
+  while (pageParam) {
+    const page: Awaited<ReturnType<typeof listProducts>> = await listProducts({
+      pageParam,
+      countryCode,
+      queryParams: {
+        fields: LISTING_FIELDS,
+        order: "id",
+        ...queryParams,
+        limit: 100,
+      },
+    });
+    products.push(...page.response.products);
+    pageParam = page.nextPage;
+  }
+  return products;
+};
+
 /** Finds a product by its handle or ID. */
 export const retrieveProduct = async (
   handleOrId: string,
@@ -181,7 +207,11 @@ export const retrieveProduct = async (
 ): Promise<HttpTypes.StoreProduct | null> => {
   const { response } = await listProducts({
     countryCode,
-    queryParams: { ...getProductLookup(handleOrId), limit: 1 },
+    queryParams: {
+      ...getProductLookup(handleOrId),
+      fields: `${PRODUCT_FIELDS}*categories`,
+      limit: 1,
+    },
   });
   return response.products[0] ?? null;
 };

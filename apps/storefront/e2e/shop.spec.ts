@@ -249,17 +249,29 @@ test.describe("filters", () => {
 });
 
 test.describe("collections and sorting", () => {
+  // In the order of the homepage, with the number of products.
+  const COLLECTIONS = [
+    ["best-sellers", 4],
+    ["new-arrivals", 7],
+  ] as const;
+
   test("'Shop all' on the homepage opens the collection (QF-21, 22)", async ({
     page,
   }) => {
-    await page.goto("/bd");
-    for (const [handle, count] of [
-      ["best-sellers", 4],
-      ["new-arrivals", 7],
-    ] as const) {
-      await expect(
-        page.locator(`a[href="/bd/shop?collection=${handle}"]`).first(),
-      ).toBeVisible();
+    for (const [index, [handle, count]] of COLLECTIONS.entries()) {
+      await page.goto("/bd");
+      await page
+        .getByRole("main")
+        .getByRole("link", { name: "Shop all" })
+        .nth(index)
+        .click();
+      await expect(page).toHaveURL(`/bd/collections/${handle}`);
+      await expect(names(page)).toHaveCount(count);
+    }
+  });
+
+  test("older collection links to the shop still work", async ({ page }) => {
+    for (const [handle, count] of COLLECTIONS) {
       await openShop(page, `?collection=${handle}`);
       await expect(names(page)).toHaveCount(count);
     }
