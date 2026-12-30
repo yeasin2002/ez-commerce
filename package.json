@@ -6,11 +6,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "pnpm -r dev",
-    "build": "pnpm -r build",
-    "start": "turbo start",
-    "lint": "turbo lint",
-    "test": "turbo test",
+    "dev": "pnpm -r --filter=!./apps/storefront-template dev",
+    "build": "pnpm -r --filter=!./apps/storefront-template build",
+    "start": "turbo start --filter=!./apps/storefront-template",
+    "lint": "turbo lint --filter=!./apps/storefront-template",
+    "test": "turbo test --filter=!./apps/storefront-template",
     "backend:seed": "turbo db:seed --filter=@dtc/backend",
     "backend:dev": "turbo dev --filter=@dtc/backend",
     "backend:podman:up": "turbo podman:up --filter=@dtc/backend",
