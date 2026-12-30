@@ -92,11 +92,16 @@ export default function VerifyEmailPage({ params }: PageProps) {
 
     setIsResending(true);
     setApiError(null);
+    setResendStatus(null);
     try {
-      await resendVerificationCode(email);
-      setResendStatus("Verification code resent! Check your email or terminal.");
+      const res = await resendVerificationCode(email);
+      if (res.success) {
+        setResendStatus("A new verification code has been requested.");
+      } else {
+        setApiError(res.error || "Failed to resend code.");
+      }
     } catch {
-      setResendStatus("Failed to resend code.");
+      setApiError("Failed to resend code.");
     } finally {
       setIsResending(false);
     }

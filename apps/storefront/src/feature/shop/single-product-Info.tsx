@@ -1,13 +1,17 @@
 "use client";
 
-import { useAddToCart } from "@lib/hooks/api/use-cart";
+import { useAddToCart, useCart } from "@lib/hooks/api/use-cart";
+import { PRODUCT_KEYS } from "@lib/hooks/api/use-products";
 import { getProductPrice } from "@lib/util/get-product-price";
 import { getProductSoldCount, getProductViewingCount } from "@lib/util/product";
+import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { HttpTypes } from "@medusajs/types";
-import { Check, Heart, HelpCircle, Loader2, Minus, Plus, Share2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, Heart, Loader2, Minus, Plus } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ProductAccordions } from "./product-accordions";
+import { ShareButton } from "./share-button";
 import ShippingAndDeliveryCard from "./shipping-and-delivery.card";
 
 export function SingleProductInfo({
@@ -16,7 +20,7 @@ export function SingleProductInfo({
   product: HttpTypes.StoreProduct;
 }) {
   const params = useParams();
-  const countryCode = (params?.countryCode as string) || "us";
+  const countryCode = (params?.countryCode as string) || "bd";
 
   const [selectedOptions, setSelectedOptions] = useState<
     Record<string, string>
@@ -35,6 +39,8 @@ export function SingleProductInfo({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const addToCartMutation = useAddToCart();
+  const queryClient = useQueryClient();
+  const { data: cart } = useCart();
 
   // Commented out metadata players/patches for generic PDP
   // const players = getProductPlayers(product);
@@ -56,6 +62,15 @@ export function SingleProductInfo({
   const selectedVariant = product.variants?.find((v) =>
     v.options?.every((opt) => selectedOptions[opt.option_id!] === opt.value),
   );
+
+  // Units already in the cart count against the stock
+  const available = selectedVariant ? getAvailableQuantity(selectedVariant) : 0;
+  const inCart = (cart?.items ?? [])
+    .filter((item) => item.variant_id === selectedVariant?.id)
+    .reduce((sum, item) => sum + item.quantity, 0);
+  const remaining = available - inCart;
+  const isSoldOut = available === 0;
+  const quantityToAdd = Math.min(quantity, Math.max(1, remaining));
 
   // Retrieve pricing for currently selected variant
   const { cheapestPrice, variantPrice } = getProductPrice({
@@ -80,20 +95,31 @@ export function SingleProductInfo({
       return;
     }
 
+    if (quantityToAdd > remaining) {
+      setErrorMessage(
+        `Only ${available} in stock, and your cart already has ${inCart}.`,
+      );
+      return;
+    }
+
     setErrorMessage(null);
     addToCartMutation.mutate(
       {
         variantId: selectedVariant.id,
-        quantity,
+        quantity: quantityToAdd,
         countryCode,
       },
       {
         onSuccess: () => {
+          setQuantity(1);
           setAddedToast(true);
           setTimeout(() => setAddedToast(false), 2500);
         },
-        onError: (err: any) => {
-          setErrorMessage(err?.message || "Failed to add item to cart");
+        onError: () => {
+          setErrorMessage(
+            "Couldn't add this item. The stock may have changed, please try again.",
+          );
+          queryClient.invalidateQueries({ queryKey: PRODUCT_KEYS.all() });
         },
       },
     );
@@ -109,28 +135,29 @@ export function SingleProductInfo({
               -{discountPercent}%
             </span>
           ) : null}
-          <div className="flex items-center gap-1.5 text-xs text-sale font-medium">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sale opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-sale"></span>
-            </span>
-            <span>{soldCount || 22} sold in last 10 hours</span>
-          </div>
+          {soldCount ? (
+            <div className="flex items-center gap-1.5 text-xs text-sale font-medium">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sale opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-sale"></span>
+              </span>
+              <span>{soldCount} sold in last 10 hours</span>
+            </div>
+          ) : null}
         </div>
         <h1 className="mt-3 font-display text-3xl md:text-4xl uppercase tracking-wide leading-tight">
           {product.title}
         </h1>
-        <h2 id="description" className="mt-2 text-md">Reimagine the feeling of classic sweatpants. With our cotton sweatpants, everyday essentials no longer have to be ordinary.</h2>
       </div>
 
       {/* Pricing */}
       <div className="flex items-baseline gap-3">
         <span className="text-3xl font-bold text-sale">
-          {currentPriceFormatted || `$${currentPrice.toFixed(2)}`}
+          {currentPriceFormatted || "Price unavailable"}
         </span>
-        {hasDiscount && (originalPriceFormatted || originalPrice) ? (
+        {hasDiscount ? (
           <span className="text-lg text-mute line-through">
-            {originalPriceFormatted || `$${originalPrice?.toFixed(2)}`}
+            {originalPriceFormatted}
           </span>
         ) : null}
       </div>
@@ -138,25 +165,20 @@ export function SingleProductInfo({
       <ShippingAndDeliveryCard />
 
       {/* Real-time viewers */}
-      <div className="text-xs text-charcoal flex items-center gap-2">
-        <span className="inline-block h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
-        <span>{viewingCount || 35} people are viewing this right now</span>
-      </div>
+      {viewingCount ? (
+        <div className="text-xs text-charcoal flex items-center gap-2">
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
+          <span>{viewingCount} people are viewing this right now</span>
+        </div>
+      ) : null}
 
       {/* Dynamic Options Selector (Size, Color, etc.) */}
       {product.options?.map((opt) => {
         const selectedValue = selectedOptions[opt.id];
         return (
           <div key={opt.id} className="space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold uppercase tracking-wide text-ink">
-                {opt.title}: {selectedValue}
-              </span>
-              {opt.title?.toLowerCase() === "size" && (
-                <button className="text-mute underline underline-offset-4 hover:text-ink">
-                  Size guide
-                </button>
-              )}
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink">
+              {opt.title}: {selectedValue}
             </div>
             <div className="flex flex-wrap gap-2">
               {opt.values?.map((val) => {
@@ -164,12 +186,13 @@ export function SingleProductInfo({
                 return (
                   <button
                     key={val.id}
-                    onClick={() =>
+                    onClick={() => {
+                      setErrorMessage(null);
                       setSelectedOptions((prev) => ({
                         ...prev,
                         [opt.id]: val.value ?? "",
-                      }))
-                    }
+                      }));
+                    }}
                     className={`min-w-12 h-10 px-4 rounded-pill text-xs font-semibold border transition-all cursor-pointer ${
                       isSelected
                         ? "bg-ink border-ink text-canvas"
@@ -185,16 +208,24 @@ export function SingleProductInfo({
         );
       })}
 
-      {/* Social Actions */}
-      <div className="flex items-center gap-6 py-2 text-xs border-y border-hairline-soft">
-        <button className="flex items-center gap-2 text-mute hover:text-ink">
-          <HelpCircle className="h-4 w-4" />
-          <span>Ask a question</span>
-        </button>
-        <button className="flex items-center gap-2 text-mute hover:text-ink">
-          <Share2 className="h-4 w-4" />
-          <span>Share</span>
-        </button>
+      {/* Stock Status */}
+      <p
+        role="status"
+        className={`text-xs font-semibold ${
+          available >= 5 ? "text-success" : "text-sale"
+        }`}
+      >
+        {!selectedVariant
+          ? "This combination is not available"
+          : isSoldOut
+            ? "Out of Stock"
+            : available < 5
+              ? `Only ${available} ${available === 1 ? "item" : "items"} left in stock`
+              : "In Stock"}
+      </p>
+
+      <div className="py-2 border-y border-hairline-soft">
+        <ShareButton title={product.title ?? ""} />
       </div>
 
       {/* Purchase Actions */}
@@ -203,19 +234,19 @@ export function SingleProductInfo({
           {/* Quantity Selector */}
           <div className="flex h-12 items-center rounded-pill bg-cloud px-4 border border-hairline-soft">
             <button
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              disabled={quantity <= 1 || addToCartMutation.isPending}
+              onClick={() => setQuantity(quantityToAdd - 1)}
+              disabled={quantityToAdd <= 1 || addToCartMutation.isPending}
               className="p-1 text-mute hover:text-ink transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               aria-label="Decrease quantity"
             >
               <Minus className="h-3 w-3" />
             </button>
             <span className="w-8 text-center text-sm font-semibold">
-              {quantity}
+              {quantityToAdd}
             </span>
             <button
-              onClick={() => setQuantity((q) => q + 1)}
-              disabled={addToCartMutation.isPending}
+              onClick={() => setQuantity(quantityToAdd + 1)}
+              disabled={quantityToAdd >= remaining || addToCartMutation.isPending}
               className="p-1 text-mute hover:text-ink transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               aria-label="Increase quantity"
             >
@@ -226,7 +257,7 @@ export function SingleProductInfo({
           {/* Add to Cart */}
           <button
             onClick={handleAddToCart}
-            disabled={addToCartMutation.isPending || !selectedVariant}
+            disabled={addToCartMutation.isPending || isSoldOut}
             className={`flex-1 h-12 rounded-pill text-xs font-semibold uppercase tracking-wider text-canvas transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               addedToast
                 ? "bg-emerald-600 hover:bg-emerald-600 text-white"
@@ -243,6 +274,10 @@ export function SingleProductInfo({
                 <Check className="h-4 w-4 stroke-[3]" />
                 <span>Added to Cart!</span>
               </>
+            ) : !selectedVariant ? (
+              "Unavailable"
+            ) : isSoldOut ? (
+              "Sold Out"
             ) : (
               "Add to Cart"
             )}
@@ -262,16 +297,6 @@ export function SingleProductInfo({
             {errorMessage}
           </p>
         )}
-
-        {/* Buy with Shop */}
-        <button className="w-full h-12 rounded-pill bg-[#5a31f4] text-xs font-bold uppercase tracking-wider text-canvas hover:opacity-90 transition-opacity">
-          Buy with <span className="font-extrabold italic lowercase">shop</span>
-        </button>
-
-        {/* More options */}
-        <button className="w-full text-center text-xs font-semibold underline underline-offset-4 hover:text-mute">
-          More payment options
-        </button>
       </div>
 
       {/* Accordions */}

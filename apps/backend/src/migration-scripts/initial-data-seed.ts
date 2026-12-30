@@ -14,13 +14,23 @@ import {
   createProductsWorkflow,
   createRegionsWorkflow,
   createSalesChannelsWorkflow,
+  createServiceZonesWorkflow,
   createShippingOptionsWorkflow,
   createStockLocationsWorkflow,
   createStoresWorkflow,
   createTaxRegionsWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
   linkSalesChannelsToStockLocationWorkflow,
+  updateServiceZonesWorkflow,
 } from "@medusajs/medusa/core-flows";
+
+// ISO 3166-2 codes of the 64 districts. Medusa compares them to
+// shipping_address.province with an exact, case-sensitive match.
+const DHAKA_DISTRICT = "BD-13";
+const OTHER_DISTRICTS = Array.from(
+  { length: 64 },
+  (_, i) => `BD-${String(i + 1).padStart(2, "0")}`
+).filter((code) => code !== DHAKA_DISTRICT);
 
 export default async function initial_data_seed({
   container,
@@ -301,7 +311,7 @@ export default async function initial_data_seed({
 
   const { data: existingFulfillmentSets } = await query.graph({
     entity: "fulfillment_set",
-    fields: ["id", "name", "service_zones.*"],
+    fields: ["id", "name", "service_zones.*", "service_zones.geo_zones.*"],
   });
 
   let bdFulfillmentSet: any = existingFulfillmentSets.find((fs: any) =>
@@ -313,17 +323,6 @@ export default async function initial_data_seed({
     bdFulfillmentSet = await fulfillmentModuleService.createFulfillmentSets({
       name: "Bangladesh Home & Courier Delivery",
       type: "shipping",
-      service_zones: [
-        {
-          name: "Bangladesh All Districts",
-          geo_zones: [
-            {
-              country_code: "bd",
-              type: "country",
-            },
-          ],
-        },
-      ],
     });
 
     try {
@@ -340,16 +339,65 @@ export default async function initial_data_seed({
     } catch {}
   }
 
+  // Creates the zone, or corrects its name and districts if they differ
+  const ensureDistrictZone = async (name: string, codes: string[], legacyName?: string) => {
+    const zones: any[] = bdFulfillmentSet.service_zones ?? [];
+    const geo_zones = codes.map((province_code) => ({
+      type: "province" as const,
+      country_code: "bd",
+      province_code,
+    }));
+    const zone = zones.find((z) => z.name === name) ?? zones.find((z) => z.name === legacyName);
+
+    if (!zone) {
+      const { result } = await createServiceZonesWorkflow(container).run({
+        input: { data: [{ name, fulfillment_set_id: bdFulfillmentSet.id, geo_zones }] },
+      });
+      return result[0].id;
+    }
+
+    const current = (zone.geo_zones ?? []).map((g: any) => `${g.type}:${g.province_code}`).sort();
+    const expected = codes.map((code) => `province:${code}`).sort();
+    if (zone.name !== name || current.join() !== expected.join()) {
+      await updateServiceZonesWorkflow(container).run({
+        input: { selector: { id: zone.id }, update: { name, geo_zones } },
+      });
+    }
+    return zone.id;
+  };
+
+  const dhakaZoneId = await ensureDistrictZone("Dhaka District", [DHAKA_DISTRICT]);
+  // Databases seeded earlier have a single country-wide zone, which becomes this one
+  const outsideDhakaZoneId = await ensureDistrictZone(
+    "Bangladesh Outside Dhaka",
+    OTHER_DISTRICTS,
+    "Bangladesh All Districts"
+  );
+
   const { data: existingShippingOptions } = await query.graph({
     entity: "shipping_option",
-    fields: ["id", "name"],
+    fields: ["id", "name", "service_zone_id", "type.code"],
   });
+
+  const zoneIdByOptionCode: Record<string, string> = {
+    dhaka_standard: dhakaZoneId,
+    dhaka_express: dhakaZoneId,
+    nationwide_courier: outsideDhakaZoneId,
+  };
+  for (const option of existingShippingOptions as any[]) {
+    const zoneId = zoneIdByOptionCode[option.type?.code];
+    if (zoneId && option.service_zone_id !== zoneId) {
+      await fulfillmentModuleService.updateShippingOptions(option.id, {
+        service_zone_id: zoneId,
+      });
+    }
+  }
 
   const hasBDShipping = existingShippingOptions.some((so: any) =>
     so.name?.includes("Dhaka") || so.name?.includes("Bangladesh")
   );
 
-  if (!hasBDShipping && bdFulfillmentSet?.service_zones?.[0]) {
+  if (!hasBDShipping) {
     logger.info("Creating Bangladesh Shipping Options...");
     await createShippingOptionsWorkflow(container).run({
       input: [
@@ -357,7 +405,7 @@ export default async function initial_data_seed({
           name: "Inside Dhaka Standard Delivery",
           price_type: "flat",
           provider_id: "manual_manual",
-          service_zone_id: bdFulfillmentSet.service_zones[0].id,
+          service_zone_id: dhakaZoneId,
           shipping_profile_id: shippingProfile.id,
           type: {
             label: "Inside Dhaka",
@@ -379,11 +427,11 @@ export default async function initial_data_seed({
           name: "Outside Dhaka Courier Delivery (Steadfast / Sundarban)",
           price_type: "flat",
           provider_id: "manual_manual",
-          service_zone_id: bdFulfillmentSet.service_zones[0].id,
+          service_zone_id: outsideDhakaZoneId,
           shipping_profile_id: shippingProfile.id,
           type: {
             label: "Outside Dhaka",
-            description: "Nationwide delivery across all 64 districts within 2-4 days.",
+            description: "Delivery to the 63 districts outside Dhaka within 2-4 days.",
             code: "nationwide_courier",
           },
           prices: [
@@ -401,7 +449,7 @@ export default async function initial_data_seed({
           name: "Dhaka Same-Day Express Delivery",
           price_type: "flat",
           provider_id: "manual_manual",
-          service_zone_id: bdFulfillmentSet.service_zones[0].id,
+          service_zone_id: dhakaZoneId,
           shipping_profile_id: shippingProfile.id,
           type: {
             label: "Express Same-Day",
@@ -421,7 +469,7 @@ export default async function initial_data_seed({
         },
       ],
     });
-    logger.info("✅ Created Bangladesh shipping options (৳80 Inside Dhaka, ৳130 Nationwide, ৳180 Express).");
+    logger.info("✅ Created Bangladesh shipping options (৳80 Inside Dhaka, ৳130 Outside Dhaka, ৳180 Express).");
   }
 
   // 8. Categories & Collections

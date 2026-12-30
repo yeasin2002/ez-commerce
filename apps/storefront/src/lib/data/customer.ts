@@ -1,22 +1,23 @@
 "use server";
 
 import { sdk } from "@lib/config";
-import medusaError from "@lib/util/medusa-error";
 import { HttpTypes } from "@medusajs/types";
 import { FetchError } from "@medusajs/js-sdk";
-import { revalidateTag } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   getAuthHeaders,
-  getCacheOptions,
   getCacheTag,
   getCartId,
   getPendingCustomer,
+  getPendingVerification,
   removeAuthToken,
   removeCartId,
   removePendingCustomer,
+  removePendingVerification,
   setAuthToken,
   setPendingCustomer,
+  setPendingVerification,
 } from "./cookies";
 
 export type CustomerAuthState =
@@ -25,8 +26,38 @@ export type CustomerAuthState =
   | { state: "success" }
   | null;
 
+export type CustomerActionResult = { success: boolean; error: string | null };
+
+export type CustomerWithOrders = HttpTypes.StoreCustomer & {
+  orders?: { id: string; is_draft_order?: boolean }[];
+};
+
+// Turns a failed customer request into a message that can be shown to the user.
+function toActionError(err: unknown): CustomerActionResult {
+  const { status, message } = err as Partial<FetchError>;
+
+  if (status === 401) {
+    return {
+      success: false,
+      error: "Your session has expired. Please sign in again.",
+    };
+  }
+
+  return {
+    success: false,
+    error:
+      status === 400 && message
+        ? message
+        : "Something went wrong and your change wasn't made. Please try again.",
+  };
+}
+
 // Requests a verification email/code for the given customer.
-async function requestVerificationEmail(email: string, token: string) {
+// Returns whether the backend accepted the request.
+async function requestVerificationEmail(
+  email: string,
+  token: string,
+): Promise<boolean> {
   try {
     await sdk.auth.verification.request(
       {
@@ -40,16 +71,18 @@ async function requestVerificationEmail(email: string, token: string) {
     console.log(
       `\x1b[32m[Storefront Auth]\x1b[0m Verification code requested for: \x1b[1m\x1b[36m${email}\x1b[0m`,
     );
+    return true;
   } catch (err) {
     console.warn(
       `\x1b[33m[Storefront Auth Notice]\x1b[0m Verification request skipped/failed:`,
       err instanceof Error ? err.message : String(err),
     );
+    return false;
   }
 }
 
 export const retrieveCustomer =
-  async (): Promise<HttpTypes.StoreCustomer | null> => {
+  async (): Promise<CustomerWithOrders | null> => {
     const authHeaders = await getAuthHeaders();
 
     if (!authHeaders) return null;
@@ -58,38 +91,50 @@ export const retrieveCustomer =
       ...authHeaders,
     };
 
-    const next = {
-      ...(await getCacheOptions("customers")),
-    };
-
     return await sdk.client
-      .fetch<{ customer: HttpTypes.StoreCustomer }>(`/store/customers/me`, {
+      .fetch<{ customer: CustomerWithOrders }>(`/store/customers/me`, {
         method: "GET",
         query: {
           fields: "*orders",
         },
         headers,
-        next,
-        cache: "force-cache",
+        cache: "no-store",
       })
       .then(({ customer }) => customer)
-      .catch(() => null);
+      .catch((error) => {
+        // Only a rejected token means signed out. An outage must not look like one.
+        if (error instanceof FetchError && error.status === 401) return null;
+        throw error;
+      });
   };
 
-export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
+export const updateCustomer = async (
+  body: HttpTypes.StoreUpdateCustomer,
+): Promise<CustomerActionResult> => {
+  try {
+    await sdk.store.customer.update(body, {}, await getAuthHeaders());
+  } catch (err) {
+    return toActionError(err);
+  }
 
-  const updateRes = await sdk.store.customer
-    .update(body, {}, headers)
-    .then(({ customer }) => customer)
-    .catch(medusaError);
+  refresh();
+  return { success: true, error: null };
+};
 
-  const cacheTag = await getCacheTag("customers");
-  revalidateTag(cacheTag);
-
-  return updateRes;
+export const changePassword = async (
+  currentPassword: string,
+  newPassword: string,
+): Promise<CustomerActionResult> => {
+  try {
+    await sdk.client.fetch("/store/customers/me/password", {
+      method: "POST",
+      headers: await getAuthHeaders(),
+      body: { current_password: currentPassword, new_password: newPassword },
+    });
+    return { success: true, error: null };
+  } catch (err) {
+    return toActionError(err);
+  }
 };
 
 export async function signup(
@@ -187,6 +232,7 @@ async function completeLogin(
     );
     try {
       if ("token" in result && result.token) {
+        await setPendingVerification({ email, token: result.token });
         await requestVerificationEmail(email, result.token);
       }
     } catch (err) {
@@ -239,9 +285,10 @@ async function completeLogin(
   }
 
   await setAuthToken(token);
+  await removePendingVerification();
 
   const customerCacheTag = await getCacheTag("customers");
-  revalidateTag(customerCacheTag);
+  updateTag(customerCacheTag);
 
   try {
     await transferCart();
@@ -324,53 +371,45 @@ export async function confirmEmailVerification(
   }
 }
 
-// Resend verification code / request OTP
+// Request a new verification code. Only works after a login or signup that was
+// blocked by verification, because the backend needs the token from that attempt.
 export async function resendVerificationCode(
   email: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const normalizedEmail = email?.trim().toLowerCase();
+  const pending = await getPendingVerification();
 
-  console.log("\n\x1b[35m============================================================\x1b[0m");
-  console.log(`\x1b[32m🔢 [RESEND VERIFICATION / OTP REQUESTED]\x1b[0m for: \x1b[1m\x1b[36m${normalizedEmail}\x1b[0m`);
-  console.log("\x1b[90m(If no email service is hooked up, check terminal logs for OTP code)\x1b[0m");
-  console.log("\x1b[35m============================================================\x1b[0m\n");
-
-  try {
-    // Attempt standard verification request or password reset trigger
-    await sdk.auth.resetPassword("customer", "emailpass", {
-      identifier: normalizedEmail,
-    });
-    return { success: true };
-  } catch (error) {
-    console.warn("\x1b[33m[Resend Verification Notice]\x1b[0m", error);
-    return { success: true }; // Return true for user experience in dev mode
+  if (!pending || pending.email !== email?.trim().toLowerCase()) {
+    return {
+      success: false,
+      error: "Please sign in again to request a new code.",
+    };
   }
+
+  const requested = await requestVerificationEmail(
+    pending.email,
+    pending.token,
+  );
+
+  return requested
+    ? { success: true }
+    : {
+        success: false,
+        error: "We couldn't request a new code. Please sign in again.",
+      };
 }
 
 // Verify phone code
 export async function verifyPhoneCode(
   code: string,
-  phone?: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const trimmedCode = code?.trim();
-
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Verifying phone code \x1b[33m${trimmedCode}\x1b[0m for \x1b[36m${phone || "user"}\x1b[0m`,
-  );
-
   try {
     await sdk.auth.verification.confirm({
-      code: trimmedCode,
+      code: code?.trim(),
       code_provider: "phone",
     });
     return { success: true };
   } catch (error) {
     console.warn("\x1b[33m[Phone Verification Notice]\x1b[0m", error);
-    // If phone verification provider is not yet configured on backend, accept 6-digit test code
-    if (trimmedCode.length >= 4) {
-      console.log(`\x1b[32m✔ [Phone Verification Simulated]\x1b[0m Test code accepted.`);
-      return { success: true };
-    }
     return { success: false, error: "Invalid verification code" };
   }
 }
@@ -385,12 +424,12 @@ export async function signout(countryCode: string) {
   await removeAuthToken();
 
   const customerCacheTag = await getCacheTag("customers");
-  revalidateTag(customerCacheTag);
+  updateTag(customerCacheTag);
 
   await removeCartId();
 
   const cartCacheTag = await getCacheTag("carts");
-  revalidateTag(cartCacheTag);
+  updateTag(cartCacheTag);
 
   redirect(`/${countryCode}/login`);
 }
@@ -407,71 +446,89 @@ export async function transferCart() {
   await sdk.store.cart.transferCart(cartId, {}, headers);
 
   const cartCacheTag = await getCacheTag("carts");
-  revalidateTag(cartCacheTag);
+  updateTag(cartCacheTag);
+}
+
+const ADDRESS_FIELDS = [
+  "first_name",
+  "last_name",
+  "company",
+  "address_1",
+  "address_2",
+  "city",
+  "postal_code",
+  "province",
+  "country_code",
+  "phone",
+] as const;
+
+// Only includes the fields the form contains, so an update leaves the others
+// unchanged. Defaults come from the form ("true"/"false") or `currentState`.
+function readAddress(
+  currentState: Record<string, unknown>,
+  formData: FormData,
+): HttpTypes.StoreCreateCustomerAddress {
+  const address: HttpTypes.StoreCreateCustomerAddress = {};
+
+  for (const field of ADDRESS_FIELDS) {
+    const value = formData.get(field);
+    if (typeof value === "string") {
+      address[field] = value.trim();
+    }
+  }
+
+  const readDefault = (field: string, stateKey: string) =>
+    formData.has(field)
+      ? formData.get(field) === "true"
+      : (currentState[stateKey] as boolean | undefined);
+
+  address.is_default_shipping = readDefault(
+    "is_default_shipping",
+    "isDefaultShipping",
+  );
+  address.is_default_billing = readDefault(
+    "is_default_billing",
+    "isDefaultBilling",
+  );
+
+  return address;
 }
 
 export const addCustomerAddress = async (
   currentState: Record<string, unknown>,
   formData: FormData,
-): Promise<{ success: boolean; error: string | null }> => {
-  const isDefaultBilling = (currentState.isDefaultBilling as boolean) || false;
-  const isDefaultShipping =
-    (currentState.isDefaultShipping as boolean) || false;
+): Promise<CustomerActionResult> => {
+  try {
+    await sdk.store.customer.createAddress(
+      readAddress(currentState, formData),
+      {},
+      await getAuthHeaders(),
+    );
+  } catch (err) {
+    return toActionError(err);
+  }
 
-  const address = {
-    first_name: formData.get("first_name") as string,
-    last_name: formData.get("last_name") as string,
-    company: formData.get("company") as string,
-    address_1: formData.get("address_1") as string,
-    address_2: formData.get("address_2") as string,
-    city: formData.get("city") as string,
-    postal_code: formData.get("postal_code") as string,
-    province: formData.get("province") as string,
-    country_code: formData.get("country_code") as string,
-    phone: formData.get("phone") as string,
-    is_default_billing: isDefaultBilling,
-    is_default_shipping: isDefaultShipping,
-  };
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
-
-  return sdk.store.customer
-    .createAddress(address, {}, headers)
-    .then(async () => {
-      const customerCacheTag = await getCacheTag("customers");
-      revalidateTag(customerCacheTag);
-      return { success: true, error: null };
-    })
-    .catch((err) => {
-      return { success: false, error: err.toString() };
-    });
+  refresh();
+  return { success: true, error: null };
 };
 
 export const deleteCustomerAddress = async (
   addressId: string,
-): Promise<void> => {
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
+): Promise<CustomerActionResult> => {
+  try {
+    await sdk.store.customer.deleteAddress(addressId, await getAuthHeaders());
+  } catch (err) {
+    return toActionError(err);
+  }
 
-  await sdk.store.customer
-    .deleteAddress(addressId, headers)
-    .then(async () => {
-      const customerCacheTag = await getCacheTag("customers");
-      revalidateTag(customerCacheTag);
-      return { success: true, error: null };
-    })
-    .catch((err) => {
-      return { success: false, error: err.toString() };
-    });
+  refresh();
+  return { success: true, error: null };
 };
 
 export const updateCustomerAddress = async (
   currentState: Record<string, unknown>,
   formData: FormData,
-): Promise<{ success: boolean; error: string | null }> => {
+): Promise<CustomerActionResult> => {
   const addressId =
     (currentState.addressId as string) || (formData.get("addressId") as string);
 
@@ -479,36 +536,17 @@ export const updateCustomerAddress = async (
     return { success: false, error: "Address ID is required" };
   }
 
-  const address = {
-    first_name: formData.get("first_name") as string,
-    last_name: formData.get("last_name") as string,
-    company: formData.get("company") as string,
-    address_1: formData.get("address_1") as string,
-    address_2: formData.get("address_2") as string,
-    city: formData.get("city") as string,
-    postal_code: formData.get("postal_code") as string,
-    province: formData.get("province") as string,
-    country_code: formData.get("country_code") as string,
-  } as HttpTypes.StoreUpdateCustomerAddress;
-
-  const phone = formData.get("phone") as string;
-
-  if (phone) {
-    address.phone = phone;
+  try {
+    await sdk.store.customer.updateAddress(
+      addressId,
+      readAddress(currentState, formData),
+      {},
+      await getAuthHeaders(),
+    );
+  } catch (err) {
+    return toActionError(err);
   }
 
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
-
-  return sdk.store.customer
-    .updateAddress(addressId, address, {}, headers)
-    .then(async () => {
-      const customerCacheTag = await getCacheTag("customers");
-      revalidateTag(customerCacheTag);
-      return { success: true, error: null };
-    })
-    .catch((err) => {
-      return { success: false, error: err.toString() };
-    });
+  refresh();
+  return { success: true, error: null };
 };

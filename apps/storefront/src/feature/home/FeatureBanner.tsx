@@ -1,6 +1,13 @@
+"use client";
+
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 
 export function FeatureBanner() {
+  const params = useParams();
+  const countryCode = (params?.countryCode as string) || "bd";
+
   return (
     <section className="py-16">
       <div className="container-page grid gap-6 md:grid-cols-[1fr_1.3fr]">
@@ -38,18 +45,18 @@ export function FeatureBanner() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <a
-              href="#"
+            <Link
+              href={`/${countryCode}/shop?collection=world-cup-2026`}
               className="inline-flex h-12 items-center gap-2 rounded-pill bg-ink px-6 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
             >
               Shop the World Cup <ArrowRight className="h-4 w-4" />
-            </a>
-            <a
-              href="#"
+            </Link>
+            <Link
+              href={`/${countryCode}/shop?category=national-teams`}
               className="inline-flex h-12 items-center rounded-pill border border-ink px-6 text-sm font-medium text-ink transition-colors hover:bg-ink hover:text-canvas"
             >
               See Every Team
-            </a>
+            </Link>
           </div>
         </div>
       </div>

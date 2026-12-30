@@ -16,4 +16,7 @@ module.exports = {
   moduleFileExtensions: ["js", "ts", "json"],
   modulePathIgnorePatterns: ["dist/", "<rootDir>/.medusa/"],
   setupFiles: ["./integration-tests/setup.js"],
+  // Medusa can only boot once per process: restart the worker after every test file.
+  workerIdleMemoryLimit: 1,
+  moduleNameMapper: { "^pg-god$": "<rootDir>/integration-tests/pg-god.js" },
 };

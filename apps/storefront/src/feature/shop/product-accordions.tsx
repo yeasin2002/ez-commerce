@@ -122,9 +122,9 @@ export const ProductAccordions = ({
       title: "Shipping and Returns",
       content: (
         <p>
-          We offer worldwide trackable shipping. Orders are processed within 1-2
-          business days. Estimated delivery is 7-21 days depending on your
-          location. Returns are accepted within 30 days of receipt if the items
+          We deliver across Bangladesh: within 24-48 hours in Dhaka and 2-4 days
+          elsewhere. Same-day delivery is available in Dhaka for orders placed
+          before 1:00 PM. Returns are accepted within 30 days of receipt if the items
           are unworn and tags remain intact.
         </p>
       ),

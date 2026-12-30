@@ -1,7 +1,7 @@
 import { Truck, RotateCcw, Shield, Headphones } from "lucide-react";
 
 const ITEMS = [
-  { icon: Truck, title: "Free Shipping", desc: "On orders over $80 worldwide" },
+  { icon: Truck, title: "Fast Delivery", desc: "Dhaka 24–48 hours, elsewhere 2–4 days" },
   {
     icon: RotateCcw,
     title: "30-Day Returns",

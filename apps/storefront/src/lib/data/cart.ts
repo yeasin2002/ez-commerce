@@ -1,20 +1,55 @@
 "use server";
 
 import { sdk } from "@lib/config";
+import {
+  checkoutSchema,
+  toMedusaAddress,
+  type AddressForm,
+  type CheckoutForm,
+} from "@/feature/checkout/schema";
+import { getCheckoutStep, PAYMENT_LABELS } from "@/feature/checkout/steps";
 import medusaError from "@lib/util/medusa-error";
+import { FetchError } from "@medusajs/js-sdk";
 import { HttpTypes } from "@medusajs/types";
-import { revalidateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   getAuthHeaders,
   getCacheOptions,
   getCacheTag,
   getCartId,
+  removeAuthToken,
   removeCartId,
   setCartId,
 } from "./cookies";
+import { retrieveCustomer } from "./customer";
+import { listCartShippingMethods } from "./fulfillment";
 import { getRegion } from "./regions";
 import { getLocale } from "./locale-actions";
+
+// Checkout actions return errors instead of throwing, because Next.js hides the
+// message of a thrown server action error in production.
+export type CheckoutResult =
+  | { success: true; warning?: string }
+  | { success: false; error: string };
+
+// The API returns the cart's customer, but the SDK type leaves it out.
+type CartWithCustomer = HttpTypes.StoreCart & {
+  customer?: { has_account?: boolean } | null;
+};
+
+const CART_MISSING = "Your cart is no longer available. Please reload the page.";
+
+const failure = (error: unknown): { success: false; error: string } => {
+  console.error("[Checkout]", error);
+  return {
+    success: false,
+    error:
+      error instanceof FetchError && error.message
+        ? error.message
+        : "We couldn't reach the store. Please try again.",
+  };
+};
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -24,7 +59,7 @@ import { getLocale } from "./locale-actions";
 export async function retrieveCart(cartId?: string, fields?: string) {
   const id = cartId || (await getCartId());
   fields ??=
-    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name";
+    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name, +customer.has_account";
 
   if (!id) {
     return null;
@@ -34,23 +69,30 @@ export async function retrieveCart(cartId?: string, fields?: string) {
     ...(await getAuthHeaders()),
   };
 
-  const next = {
-    ...(await getCacheOptions("carts")),
-  };
-
   return await sdk.client
-    .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${id}`, {
+    .fetch<{ cart: CartWithCustomer }>(`/store/carts/${id}`, {
       method: "GET",
       query: {
         fields,
       },
       headers,
-      next,
-      cache: "force-cache",
+      cache: "no-store",
     })
-    .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
-    .catch(() => null);
+    .then(({ cart }) => cart)
+    .catch((error) => {
+      // Only a missing cart counts as "no cart". Treating an outage the same way
+      // would replace the customer's cart with a new one.
+      if (error instanceof FetchError && error.status === 404) return null;
+      throw error;
+    });
 }
+
+// Without an address, Medusa keeps the delivery method of the previous region.
+// Setting the new country makes it drop a method that isn't offered there.
+const toRegionUpdate = (regionId: string, countryCode: string) => ({
+  region_id: regionId,
+  shipping_address: { country_code: countryCode },
+});
 
 export async function getOrSetCart(countryCode: string) {
   const region = await getRegion(countryCode);
@@ -59,13 +101,13 @@ export async function getOrSetCart(countryCode: string) {
     throw new Error(`Region not found for country code: ${countryCode}`);
   }
 
-  let cart = await retrieveCart(undefined, "id,region_id");
+  let cart = await retrieveCart(undefined, "id,region_id,completed_at");
 
   const headers = {
     ...(await getAuthHeaders()),
   };
 
-  if (!cart) {
+  if (!cart || cart.completed_at) {
     const locale = await getLocale();
     const cartResp = await sdk.store.cart.create(
       { region_id: region.id, locale: locale || undefined },
@@ -77,13 +119,18 @@ export async function getOrSetCart(countryCode: string) {
     await setCartId(cart.id);
 
     const cartCacheTag = await getCacheTag("carts");
-    revalidateTag(cartCacheTag);
+    updateTag(cartCacheTag);
   }
 
   if (cart && cart?.region_id !== region.id) {
-    await sdk.store.cart.update(cart.id, { region_id: region.id }, {}, headers);
+    await sdk.store.cart.update(
+      cart.id,
+      toRegionUpdate(region.id, countryCode),
+      {},
+      headers,
+    );
     const cartCacheTag = await getCacheTag("carts");
-    revalidateTag(cartCacheTag);
+    updateTag(cartCacheTag);
   }
 
   return cart;
@@ -106,10 +153,10 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
     .update(cartId, data, {}, headers)
     .then(async ({ cart }: { cart: HttpTypes.StoreCart }) => {
       const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
+      updateTag(cartCacheTag);
 
       const fulfillmentCacheTag = await getCacheTag("fulfillment");
-      revalidateTag(fulfillmentCacheTag);
+      updateTag(fulfillmentCacheTag);
 
       return cart;
     })
@@ -151,10 +198,10 @@ export async function addToCart({
     )
     .then(async () => {
       const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
+      updateTag(cartCacheTag);
 
       const fulfillmentCacheTag = await getCacheTag("fulfillment");
-      revalidateTag(fulfillmentCacheTag);
+      updateTag(fulfillmentCacheTag);
     })
     .catch(medusaError);
 }
@@ -184,10 +231,10 @@ export async function updateLineItem({
     .updateLineItem(cartId, lineId, { quantity }, {}, headers)
     .then(async () => {
       const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
+      updateTag(cartCacheTag);
 
       const fulfillmentCacheTag = await getCacheTag("fulfillment");
-      revalidateTag(fulfillmentCacheTag);
+      updateTag(fulfillmentCacheTag);
     })
     .catch(medusaError);
 }
@@ -211,50 +258,58 @@ export async function deleteLineItem(lineId: string) {
     .deleteLineItem(cartId, lineId, {}, headers)
     .then(async () => {
       const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
+      updateTag(cartCacheTag);
 
       const fulfillmentCacheTag = await getCacheTag("fulfillment");
-      revalidateTag(fulfillmentCacheTag);
+      updateTag(fulfillmentCacheTag);
     })
     .catch(medusaError);
 }
 
-export async function setShippingMethod({
-  cartId,
-  shippingMethodId,
-}: {
-  cartId: string;
-  shippingMethodId: string;
-}) {
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
+export async function setShippingMethod(
+  optionId: string,
+): Promise<CheckoutResult> {
+  const cartId = await getCartId();
+  if (!cartId) return { success: false, error: CART_MISSING };
 
-  return sdk.store.cart
-    .addShippingMethod(cartId, { option_id: shippingMethodId }, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
-    })
-    .catch(medusaError);
+  try {
+    await sdk.store.cart.addShippingMethod(
+      cartId,
+      { option_id: optionId },
+      {},
+      { ...(await getAuthHeaders()) },
+    );
+  } catch (error) {
+    return failure(error);
+  }
+
+  updateTag(await getCacheTag("carts"));
+  return { success: true };
 }
 
-export async function initiatePaymentSession(
-  cart: HttpTypes.StoreCart,
-  data: HttpTypes.StoreInitializePaymentSession,
-) {
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
+export async function selectPaymentProvider(
+  providerId: string,
+): Promise<CheckoutResult> {
+  if (!(providerId in PAYMENT_LABELS)) {
+    return { success: false, error: "This payment method is not available." };
+  }
 
-  return sdk.store.payment
-    .initiatePaymentSession(cart, data, {}, headers)
-    .then(async (resp) => {
-      const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
-      return resp;
-    })
-    .catch(medusaError);
+  try {
+    const cart = await retrieveCart();
+    if (!cart) return { success: false, error: CART_MISSING };
+
+    await sdk.store.payment.initiatePaymentSession(
+      cart,
+      { provider_id: providerId },
+      {},
+      { ...(await getAuthHeaders()) },
+    );
+  } catch (error) {
+    return failure(error);
+  }
+
+  updateTag(await getCacheTag("carts"));
+  return { success: true };
 }
 
 export async function applyPromotions(codes: string[]) {
@@ -272,10 +327,10 @@ export async function applyPromotions(codes: string[]) {
     .update(cartId, { promo_codes: codes }, {}, headers)
     .then(async () => {
       const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
+      updateTag(cartCacheTag);
 
       const fulfillmentCacheTag = await getCacheTag("fulfillment");
-      revalidateTag(fulfillmentCacheTag);
+      updateTag(fulfillmentCacheTag);
     })
     .catch(medusaError);
 }
@@ -335,96 +390,207 @@ export async function submitPromotionForm(
   }
 }
 
-// TODO: Pass a POJO instead of a form entity here
-export async function setAddresses(currentState: unknown, formData: FormData) {
-  try {
-    if (!formData) {
-      throw new Error("No form data found when setting addresses");
-    }
-    const cartId = getCartId();
-    if (!cartId) {
-      throw new Error("No existing cart found when setting addresses");
-    }
+async function saveDefaultAddress(form: AddressForm) {
+  const headers = { ...(await getAuthHeaders()) };
+  const address = toMedusaAddress(form);
+  const { addresses } = await sdk.store.customer.listAddress(
+    { limit: 100 },
+    headers,
+  );
+  const existing = addresses.find((saved) =>
+    (Object.keys(address) as (keyof typeof address)[]).every(
+      (key) => (saved[key] ?? "") === address[key],
+    ),
+  );
 
-    const data = {
-      shipping_address: {
-        first_name: formData.get("shipping_address.first_name"),
-        last_name: formData.get("shipping_address.last_name"),
-        address_1: formData.get("shipping_address.address_1"),
-        address_2: "",
-        company: formData.get("shipping_address.company"),
-        postal_code: formData.get("shipping_address.postal_code"),
-        city: formData.get("shipping_address.city"),
-        country_code: formData.get("shipping_address.country_code"),
-        province: formData.get("shipping_address.province"),
-        phone: formData.get("shipping_address.phone"),
-      },
-      email: formData.get("email"),
-    } as any;
-
-    const sameAsBilling = formData.get("same_as_billing");
-    if (sameAsBilling === "on") data.billing_address = data.shipping_address;
-
-    if (sameAsBilling !== "on")
-      data.billing_address = {
-        first_name: formData.get("billing_address.first_name"),
-        last_name: formData.get("billing_address.last_name"),
-        address_1: formData.get("billing_address.address_1"),
-        address_2: "",
-        company: formData.get("billing_address.company"),
-        postal_code: formData.get("billing_address.postal_code"),
-        city: formData.get("billing_address.city"),
-        country_code: formData.get("billing_address.country_code"),
-        province: formData.get("billing_address.province"),
-        phone: formData.get("billing_address.phone"),
-      };
-    await updateCart(data);
-  } catch (e: any) {
-    return e.message;
+  if (existing) {
+    await sdk.store.customer.updateAddress(
+      existing.id,
+      { is_default_shipping: true },
+      {},
+      headers,
+    );
+  } else {
+    await sdk.store.customer.createAddress(
+      { ...address, is_default_shipping: true },
+      {},
+      headers,
+    );
   }
 
-  redirect(
-    `/${formData.get("shipping_address.country_code")}/checkout?step=delivery`,
+  updateTag(await getCacheTag("customers"));
+}
+
+export async function saveCheckoutAddress(
+  values: CheckoutForm,
+): Promise<CheckoutResult> {
+  const parsed = checkoutSchema.safeParse(values);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0].message };
+  }
+
+  const cartId = await getCartId();
+  if (!cartId) return { success: false, error: CART_MISSING };
+
+  const { email, shipping, billingSameAsShipping, saveDefault } = parsed.data;
+  const billing = billingSameAsShipping ? shipping : values.billing;
+
+  try {
+    await sdk.store.cart.update(
+      cartId,
+      {
+        email,
+        shipping_address: toMedusaAddress(shipping),
+        billing_address: toMedusaAddress(billing),
+      },
+      {},
+      { ...(await getAuthHeaders()) },
+    );
+  } catch (error) {
+    return failure(error);
+  }
+
+  updateTag(await getCacheTag("carts"));
+
+  if (saveDefault) {
+    try {
+      await saveDefaultAddress(shipping);
+    } catch (error) {
+      console.error("[Checkout] Saving the default address failed", error);
+      return {
+        success: true,
+        warning:
+          "Your order address is set, but we couldn't save it to your account.",
+      };
+    }
+  }
+
+  return { success: true };
+}
+
+// Drops an expired session. The items move to a new cart, because an order from
+// the old one would belong to the account and stay hidden from the guest.
+export async function continueAsGuest(): Promise<CheckoutResult> {
+  try {
+    const cart = await retrieveCart();
+    if (!cart) return { success: false, error: CART_MISSING };
+
+    const { cart: guestCart } = await sdk.store.cart.create({
+      region_id: cart.region_id,
+      locale: (await getLocale()) || undefined,
+      items: (cart.items ?? []).flatMap(({ variant_id, quantity }) =>
+        variant_id ? [{ variant_id, quantity }] : [],
+      ),
+      promo_codes: cart.promotions.flatMap(({ code }) => code ?? []),
+    });
+    await setCartId(guestCart.id);
+  } catch (error) {
+    return failure(error);
+  }
+
+  await removeAuthToken();
+  updateTag(await getCacheTag("carts"));
+  return { success: true };
+}
+
+// Names the items that no longer have enough stock.
+async function describeStockProblem(cart: HttpTypes.StoreCart) {
+  const items = cart.items ?? [];
+  const { products } = await sdk.client.fetch<HttpTypes.StoreProductListResponse>(
+    "/store/products",
+    {
+      query: {
+        id: items.map((item) => item.product_id),
+        limit: items.length,
+        fields: "id,*variants,+variants.inventory_quantity",
+      },
+      cache: "no-store",
+    },
   );
+  const variants = products.flatMap((product) => product.variants ?? []);
+
+  const problems = items.flatMap((item) => {
+    const variant = variants.find(({ id }) => id === item.variant_id);
+    const available = variant?.inventory_quantity ?? 0;
+    if (
+      !variant?.manage_inventory ||
+      variant.allow_backorder ||
+      available >= item.quantity
+    ) {
+      return [];
+    }
+    const name = [item.product_title, item.variant_title]
+      .filter(Boolean)
+      .join(" - ");
+    return available > 0
+      ? `only ${available} left of ${name}`
+      : `${name} is sold out`;
+  });
+
+  return problems.length
+    ? `Please update your cart: ${problems.join(", ")}.`
+    : null;
 }
 
 /**
- * Places an order for a cart. If no cart ID is provided, it will use the cart ID from the cookies.
- * @param cartId - optional - The ID of the cart to place an order for.
- * @returns The cart object if the order was successful, or null if not.
+ * Places the order for the current cart and redirects to its confirmation page.
+ * Completing the same cart again returns the same order, so a retry is safe.
+ * @returns The reason the order was not placed. The cart is kept in that case.
  */
-export async function placeOrder(cartId?: string) {
-  const id = cartId || (await getCartId());
+export async function placeOrder(
+  countryCode: string,
+): Promise<{ success: false; error: string }> {
+  const cartId = await getCartId();
+  if (!cartId) return { success: false, error: CART_MISSING };
 
-  if (!id) {
-    throw new Error("No existing cart found when placing an order");
+  let cart: CartWithCustomer | null = null;
+  let orderId: string;
+
+  try {
+    cart = await retrieveCart(cartId);
+    if (!cart) return { success: false, error: CART_MISSING };
+
+    if (!cart.completed_at) {
+      if (cart.customer?.has_account && !(await retrieveCustomer())) {
+        // Refreshes the page, which then asks to sign in or continue as a guest.
+        updateTag(await getCacheTag("carts"));
+        return { success: false, error: "Your session has expired." };
+      }
+
+      const options = await listCartShippingMethods(cartId);
+      if (getCheckoutStep(cart, options) < 4) {
+        // Refreshes the page, which reopens the step that needs attention.
+        updateTag(await getCacheTag("carts"));
+        return {
+          success: false,
+          error: "Your checkout details changed. Please review them again.",
+        };
+      }
+    }
+
+    const result = await sdk.store.cart.complete(
+      cartId,
+      {},
+      { ...(await getAuthHeaders()) },
+    );
+    if (result.type !== "order") {
+      return { success: false, error: result.error.message };
+    }
+    orderId = result.order.id;
+  } catch (error) {
+    if (cart && error instanceof FetchError && /inventory|stock/i.test(error.message)) {
+      const problem = await describeStockProblem(cart).catch(() => null);
+      if (problem) return { success: false, error: problem };
+    }
+    return failure(error);
   }
 
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
+  await removeCartId();
+  updateTag(await getCacheTag("carts"));
+  updateTag(await getCacheTag("orders"));
+  updateTag(await getCacheTag("customers"));
 
-  const cartRes = await sdk.store.cart
-    .complete(id, {}, headers)
-    .then(async (cartRes) => {
-      const cartCacheTag = await getCacheTag("carts");
-      revalidateTag(cartCacheTag);
-      return cartRes;
-    })
-    .catch(medusaError);
-
-  if (cartRes?.type === "order") {
-    const countryCode =
-      cartRes.order.shipping_address?.country_code?.toLowerCase();
-
-    const orderCacheTag = await getCacheTag("orders");
-    revalidateTag(orderCacheTag);
-
-    removeCartId();
-    redirect(`/${countryCode}/order/${cartRes?.order.id}/confirmed`);
-  }
-
-  return cartRes.cart;
+  redirect(`/${countryCode}/order/${orderId}/confirmed`);
 }
 
 /**
@@ -441,16 +607,19 @@ export async function updateRegion(countryCode: string, currentPath: string) {
   }
 
   if (cartId) {
-    await updateCart({ region_id: region.id });
+    const cart = await retrieveCart(cartId, "id,region_id");
+    if (cart && cart.region_id !== region.id) {
+      await updateCart(toRegionUpdate(region.id, countryCode));
+    }
     const cartCacheTag = await getCacheTag("carts");
-    revalidateTag(cartCacheTag);
+    updateTag(cartCacheTag);
   }
 
   const regionCacheTag = await getCacheTag("regions");
-  revalidateTag(regionCacheTag);
+  updateTag(regionCacheTag);
 
   const productsCacheTag = await getCacheTag("products");
-  revalidateTag(productsCacheTag);
+  updateTag(productsCacheTag);
 
   redirect(`/${countryCode}${currentPath}`);
 }

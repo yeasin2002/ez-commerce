@@ -1,6 +1,6 @@
 export function PromoMarquee() {
   const items = Array(15)
-    .fill(["Buy 3 Get 1 Free", "Free Shipping on 3+ Items"])
+    .fill(["Cash on Delivery", "Dhaka in 24–48 Hours", "Nationwide in 2–4 Days"])
     .flat();
 
   return (

@@ -1,9 +1,16 @@
+"use client";
+
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 
 // const HERO_IMAGE = `https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=1920&q=80&auto=format&fit=crop`;
 import HERO_IMAGE from '@/assets/hero-banner-3.png';
 
 export function Hero() {
+  const params = useParams();
+  const countryCode = (params?.countryCode as string) || "bd";
+
   return (
     <section className="relative overflow-hidden bg-ink text-canvas">
       <div
@@ -29,18 +36,18 @@ export function Hero() {
               should be.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="#collections"
+              <Link
+                href={`/${countryCode}/shop?collection=new-arrivals`}
                 className="inline-flex h-12 items-center gap-2 rounded-pill bg-canvas px-7 text-sm font-medium text-ink transition-transform hover:scale-[1.02]"
               >
                 Shop New Arrivals <ArrowRight className="h-4 w-4" />
-              </a>
-              <a
-                href="#collections"
+              </Link>
+              <Link
+                href={`/${countryCode}/shop`}
                 className="inline-flex h-12 items-center rounded-pill border border-canvas/40 px-7 text-sm font-medium text-canvas transition-colors hover:bg-canvas/10"
               >
                 Explore Collections
-              </a>
+              </Link>
             </div>
           </div>
 

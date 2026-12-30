@@ -24,9 +24,11 @@ import Link from "next/link";
 // Change this to false to see the cart with items!
 import {
   useCart,
+  useCartCurrency,
   useUpdateLineItem,
   useDeleteLineItem,
 } from "@lib/hooks/api/use-cart";
+import { convertToLocale } from "@lib/util/money";
 import { useParams } from "next/navigation";
 
 const EmptyCartIcon = () => (
@@ -53,7 +55,7 @@ const EmptyCartIcon = () => (
 
 export const ShowCarts = () => {
   const params = useParams();
-  const countryCode = (params?.countryCode as string) || "us";
+  const countryCode = (params?.countryCode as string) || "bd";
 
   const { data: cart, isLoading } = useCart();
   const updateLineItem = useUpdateLineItem();
@@ -61,8 +63,11 @@ export const ShowCarts = () => {
 
   const items = cart?.items || [];
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
-  const subtotal = cart?.subtotal ?? 0;
-  const currencyCode = (cart?.currency_code || "usd").toUpperCase();
+  const subtotal = cart?.item_subtotal ?? 0;
+  const currencyCode = useCartCurrency();
+
+  const formatCurrency = (amount: number) =>
+    convertToLocale({ amount, currency_code: currencyCode });
 
   const handleUpdateQty = (lineId: string, currentQty: number, delta: number) => {
     const newQty = currentQty + delta;
@@ -186,7 +191,7 @@ export const ShowCarts = () => {
                           <div className="text-right flex flex-col">
                             <div className="space-x-1.5 font-sans">
                               <span className="text-[14px] font-bold text-sale">
-                                ${item.unit_price.toFixed(2)}
+                                {formatCurrency(item.unit_price)}
                               </span>
                             </div>
                           </div>
@@ -231,7 +236,7 @@ export const ShowCarts = () => {
             <div className="p-6 space-y-4">
               <div className="flex items-center justify-between text-base font-bold text-ink font-sans">
                 <span>Subtotal</span>
-                <span>${subtotal.toFixed(2)} {currencyCode}</span>
+                <span>{formatCurrency(subtotal)}</span>
               </div>
 
               <div className="flex flex-col gap-2.5">

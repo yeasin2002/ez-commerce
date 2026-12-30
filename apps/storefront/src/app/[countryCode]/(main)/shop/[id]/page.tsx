@@ -2,7 +2,7 @@
 
 import { ChevronLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
 
 import { Footer } from "@/feature/home/Footer";
 import { Header } from "@/feature/home/Header";
@@ -20,7 +20,6 @@ export default function ProductDetailsPage({
 }) {
   const { id, countryCode } = use(params);
   const { data: dbProduct, isLoading, error } = useProduct(id, countryCode);
-  console.log(dbProduct);
 
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>(
     { description: true },
@@ -28,21 +27,6 @@ export default function ProductDetailsPage({
   const toggleAccordion = (key: string) => {
     setOpenAccordions((prev) => ({ ...prev, [key]: !prev[key] }));
   };
-
-  useEffect(() => {
-    if (dbProduct) {
-      console.log("=== SINGLE PRODUCT API DATA ===", {
-        id,
-        countryCode,
-        title: dbProduct.title,
-        handle: dbProduct.handle,
-        variants: dbProduct.variants,
-        options: dbProduct.options,
-        images: dbProduct.images,
-        fullProduct: dbProduct,
-      });
-    }
-  }, [dbProduct, id, countryCode]);
 
   if (isLoading) {
     return (

@@ -1,12 +1,13 @@
 "use client";
 
-import { mapStoreProductToProduct } from "@lib/util/map-product";
-import { useProducts } from "@lib/hooks/api/use-products";
-import { useIntersection } from "@lib/hooks/use-in-view";
-import { useQueryState, parseAsString } from "nuqs";
-import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { useRegion } from "@lib/hooks/api/use-regions";
+import { convertToLocale } from "@lib/util/money";
+import { X } from "lucide-react";
+import { parseAsString, useQueryState } from "nuqs";
 import { ShopGrid, ProductSkeletonGrid } from "./ShopGrid";
 import { ShopToolbar } from "./ShopToolbar";
+import { useShopProducts } from "./use-shop-products";
 
 interface ShopContentProps {
   countryCode: string;
@@ -21,30 +22,20 @@ export function ShopContent({ countryCode }: ShopContentProps) {
     "sort",
     parseAsString.withDefault("az"),
   );
-  const [activeCategory] = useQueryState("category");
-
+  const { region } = useRegion(countryCode);
   const {
-    data,
+    filters,
+    setFilters,
+    clearFilters,
+    categories,
+    category,
+    collection,
+    products,
     isLoading,
-    refetch,
+    isError,
     isRefetching,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useProducts(countryCode, activeCategory || undefined);
-
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const isIntersecting = useIntersection(sentinelRef, "200px");
-
-  useEffect(() => {
-    if (isIntersecting && hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [isIntersecting, hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Flatten infinite query page data
-  const dbProducts = data?.pages.flatMap((page) => page.products) || [];
-  const products = dbProducts.map(mapStoreProductToProduct);
+    refetch,
+  } = useShopProducts(countryCode);
 
   const sortedProducts = [...products].sort((a, b) => {
     if (sortBy === "az") {
@@ -65,32 +56,145 @@ export function ShopContent({ countryCode }: ShopContentProps) {
     return 0;
   });
 
+  const { q, size: sizes, minPrice, maxPrice, inStock } = filters;
+  const formatPrice = (amount: number) =>
+    convertToLocale({ amount, currency_code: region?.currency_code ?? "" });
+
+  const activeFilters: { label: string; clear: () => void }[] = [];
+  if (q.trim()) {
+    activeFilters.push({
+      label: `Search: ${q.trim()}`,
+      clear: () => setFilters({ q: null }),
+    });
+  }
+  if (filters.category) {
+    activeFilters.push({
+      label: category?.name ?? filters.category,
+      clear: () => setFilters({ category: null }),
+    });
+  }
+  if (filters.collection) {
+    activeFilters.push({
+      label: collection?.title ?? filters.collection,
+      clear: () => setFilters({ collection: null }),
+    });
+  }
+  sizes.forEach((size) =>
+    activeFilters.push({
+      label: `Size ${size}`,
+      clear: () => setFilters({ size: sizes.filter((s) => s !== size) }),
+    }),
+  );
+  if (minPrice !== null) {
+    activeFilters.push({
+      label: `From ${formatPrice(minPrice)}`,
+      clear: () => setFilters({ minPrice: null }),
+    });
+  }
+  if (maxPrice !== null) {
+    activeFilters.push({
+      label: `Up to ${formatPrice(maxPrice)}`,
+      clear: () => setFilters({ maxPrice: null }),
+    });
+  }
+  if (inStock) {
+    activeFilters.push({
+      label: "In stock",
+      clear: () => setFilters({ inStock: null }),
+    });
+  }
+
   return (
-    <div className="flex-1">
+    <div className="min-w-0 flex-1">
       <ShopToolbar
         activeMode={viewMode}
         onModeChange={(mode) => setViewMode(mode)}
         sortBy={sortBy}
         onSortChange={(sort) => setSortBy(sort)}
-        onRefetch={() => refetch()}
+        onRefetch={refetch}
         isRefetching={isRefetching}
       />
+
+      {activeFilters.length > 0 && (
+        <div className="mb-8 flex flex-wrap items-center gap-2">
+          {activeFilters.map((filter) => (
+            <Button
+              key={filter.label}
+              variant="secondary"
+              className="max-w-full rounded-full"
+              aria-label={`Remove filter ${filter.label}`}
+              onClick={filter.clear}
+            >
+              <span className="truncate">{filter.label}</span>
+              <X />
+            </Button>
+          ))}
+          <Button
+            variant="link"
+            className="rounded-full"
+            onClick={clearFilters}
+          >
+            Clear all
+          </Button>
+        </div>
+      )}
+
       {isLoading ? (
         <ProductSkeletonGrid viewMode={viewMode} />
+      ) : isError ? (
+        <div className="py-16 text-center">
+          <p className="mb-6 text-sm text-mute">Products could not be loaded.</p>
+          <Button size="lg" className="rounded-full" onClick={refetch}>
+            Try again
+          </Button>
+        </div>
+      ) : sortedProducts.length > 0 ? (
+        <ShopGrid products={sortedProducts} viewMode={viewMode} />
       ) : (
-        <>
-          <ShopGrid products={sortedProducts} viewMode={viewMode} />
-
-          {/* Scroll Sentinel */}
-          <div ref={sentinelRef} className="h-10 w-full" />
-
-          {/* Next Page Spinner */}
-          {isFetchingNextPage && (
-            <div className="mt-8 flex justify-center py-4">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-mute border-t-ink" />
-            </div>
+        <div className="py-16 text-center">
+          <p className="text-lg font-semibold">No products found</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            {q.trim() && (
+              <Button
+                size="lg"
+                className="rounded-full"
+                onClick={() => setFilters({ q: null })}
+              >
+                Clear search
+              </Button>
+            )}
+            {activeFilters.length > 0 && (
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-full"
+                onClick={clearFilters}
+              >
+                Show all products
+              </Button>
+            )}
+          </div>
+          {categories.length > 0 && (
+            <>
+              <p className="mt-10 text-sm text-mute">Or browse a category</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {categories.map((c) => (
+                  <Button
+                    key={c.id}
+                    variant="outline"
+                    className="rounded-full"
+                    onClick={() => {
+                      clearFilters();
+                      setFilters({ category: c.handle });
+                    }}
+                  >
+                    {c.name}
+                  </Button>
+                ))}
+              </div>
+            </>
           )}
-        </>
+        </div>
       )}
     </div>
   );

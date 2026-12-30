@@ -11,3 +11,17 @@ export const useRegions = () => {
     queryFn: () => regionsApi.list().then((res) => res.regions),
   });
 };
+
+/** The region serving a country, falling back to Bangladesh. */
+export const useRegion = (countryCode?: string) => {
+  const { data: regions, isError } = useRegions();
+  const findRegion = (code?: string) =>
+    regions?.find((r) =>
+      r.countries?.some((c) => c.iso_2?.toLowerCase() === code?.toLowerCase()),
+    );
+
+  return {
+    region: findRegion(countryCode) || findRegion("bd") || regions?.[0],
+    isError,
+  };
+};

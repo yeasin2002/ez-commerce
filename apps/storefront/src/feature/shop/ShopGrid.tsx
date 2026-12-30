@@ -59,14 +59,6 @@ export function ProductSkeletonGrid({
 }
 
 export function ShopGrid({ products, viewMode = "grid-3" }: ShopGridProps) {
-  if (products.length === 0) {
-    return (
-      <div className="text-center py-16 text-mute">
-        <p className="text-sm">No products found.</p>
-      </div>
-    );
-  }
-
   const isListView = viewMode === "list";
   const gridClasses =
     {

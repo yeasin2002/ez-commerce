@@ -17,7 +17,10 @@ export default async function ShopPage(props: {
         {/* Breadcrumbs */}
         <div className="container-page border-b border-hairline-soft pb-4 mb-8 text-xs text-mute">
           <nav className="flex items-center gap-2">
-            <Link href="/" className="hover:text-ink transition-colors">
+            <Link
+              href={`/${countryCode}`}
+              className="hover:text-ink transition-colors"
+            >
               Home
             </Link>
             <span>/</span>
@@ -29,7 +32,7 @@ export default async function ShopPage(props: {
         <div className="container-page flex flex-col lg:flex-row gap-10 pb-16">
           {/* Sidebar Filters */}
           <div className="w-full lg:w-64 shrink-0">
-            <ShopSidebar />
+            <ShopSidebar countryCode={countryCode} />
           </div>
 
           {/* Main Product Area */}

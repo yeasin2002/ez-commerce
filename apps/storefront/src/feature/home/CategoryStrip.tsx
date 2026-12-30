@@ -1,41 +1,19 @@
-import Image from "next/image";
+"use client";
 
-const CATEGORIES = [
-  {
-    name: "Retro Kits",
-    img: "https://images.unsplash.com/photo-1577223625816-7546f13df25d?w=400&q=80",
-  },
-  {
-    name: "National Teams",
-    img: "https://images.unsplash.com/photo-1552667466-07770ae110d0?w=400&q=80",
-  },
-  {
-    name: "Club Home",
-    img: "https://images.unsplash.com/photo-1580087256394-dc596e1c8f4f?w=400&q=80",
-  },
-  {
-    name: "Away Kits",
-    img: "https://images.unsplash.com/photo-1517649763962-0c623066013b?w=400&q=80",
-  },
-  {
-    name: "Legends",
-    img: "https://images.unsplash.com/photo-1552667466-07770ae110d0?w=400&q=80",
-  },
-  {
-    name: "Accessories",
-    img: "https://images.unsplash.com/photo-1543326727-cf6c39e8f84c?w=400&q=80",
-  },
-  {
-    name: "Boots",
-    img: "https://images.unsplash.com/photo-1511886929837-354d827aae26?w=400&q=80",
-  },
-  {
-    name: "Training",
-    img: "https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=400&q=80",
-  },
-];
+import notFound from "@/assets/not-found--image.webp";
+import { useCategories } from "@lib/hooks/api/use-categories";
+import Image from "next/image";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 
 export function CategoryStrip() {
+  const params = useParams();
+  const countryCode = (params?.countryCode as string) || "bd";
+
+  const { data: categories = [], isLoading } = useCategories();
+
+  if (!isLoading && categories.length === 0) return null;
+
   return (
     <section className="border-b border-hairline-soft py-16">
       <div className="container-page">
@@ -48,34 +26,41 @@ export function CategoryStrip() {
               Browse the moments that defined the game.
             </p>
           </div>
-          <a
-            href="#"
-            className="hidden md:inline text-sm font-medium underline underline-offset-4"
+          <Link
+            href={`/${countryCode}/shop`}
+            className="shrink-0 text-sm font-medium underline underline-offset-4"
           >
             View all
-          </a>
+          </Link>
         </div>
 
-        <div className="grid grid-cols-4 gap-4 md:grid-cols-8 md:gap-6">
-          {CATEGORIES.map((c) => (
-            <a
-              key={c.name}
-              href="#"
+        <div className="grid grid-cols-3 gap-4 md:grid-cols-5 md:gap-6">
+          {isLoading &&
+            [1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="aspect-square animate-pulse rounded-pill bg-cloud"
+              />
+            ))}
+          {categories.map((c) => (
+            <Link
+              key={c.id}
+              href={`/${countryCode}/shop?category=${c.handle}`}
               className="group flex flex-col items-center gap-3 text-center"
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-pill bg-cloud ring-1 ring-hairline-soft">
                 <Image
-                  src={c.img}
+                  src={c.products?.find((p) => p.thumbnail)?.thumbnail || notFound}
                   alt={c.name}
                   fill
-                  sizes="(max-width: 768px) 25vw, 12.5vw"
+                  sizes="(max-width: 768px) 33vw, 20vw"
                   className="object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               </div>
               <span className="text-xs font-medium uppercase tracking-wide text-ink">
                 {c.name}
               </span>
-            </a>
+            </Link>
           ))}
         </div>
       </div>

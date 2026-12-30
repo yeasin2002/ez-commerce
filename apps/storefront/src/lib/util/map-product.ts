@@ -1,6 +1,7 @@
 import { HttpTypes } from "@medusajs/types";
 import { type Product } from "@/feature/home/ProductCard";
 import { getProductPrice } from "./get-product-price";
+import { getQuickAddVariant } from "./variant-stock";
 
 export function mapStoreProductToProduct(
   product: HttpTypes.StoreProduct,
@@ -32,7 +33,7 @@ export function mapStoreProductToProduct(
       (product.metadata?.sold_count as number) ||
       (product.metadata?.soldCount as number) ||
       0,
-    variantId: product.variants?.[0]?.id,
+    variantId: getQuickAddVariant(product)?.id,
     rawProduct: product,
   };
 }

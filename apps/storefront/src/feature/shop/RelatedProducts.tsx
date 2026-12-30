@@ -14,9 +14,8 @@ export function RelatedProducts({
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
 
-  const { data, isLoading } = useProducts(countryCode);
+  const { data: dbProducts = [], isLoading } = useProducts(countryCode);
 
-  const dbProducts = data?.pages.flatMap((page) => page.products) || [];
   const related = dbProducts
     .filter((p) => p.id !== currentProductId && p.handle !== currentProductId)
     .slice(0, 4)

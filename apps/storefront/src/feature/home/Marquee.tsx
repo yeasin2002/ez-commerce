@@ -1,9 +1,9 @@
 const ITEMS = [
-  "Free Shipping over $80",
+  "Cash on Delivery",
   "30-Day Returns",
   "Official Licensed Kits",
   "Player Name & Number Printing",
-  "Fast Global Delivery",
+  "Delivery Across Bangladesh",
   "Secure Checkout",
 ];
 

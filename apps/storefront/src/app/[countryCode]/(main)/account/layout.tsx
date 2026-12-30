@@ -1,4 +1,5 @@
 import React from "react";
+import LoadError from "@/feature/checkout/LoadError";
 import { Header } from "@/feature/home/Header";
 import { Footer } from "@/feature/home/Footer";
 import { Sidebar } from "@/feature/account/sidebar";
@@ -18,7 +19,14 @@ export default async function AccountLayout({
 }: AccountLayoutProps) {
   const { countryCode } = await params;
 
-  const customer = await retrieveCustomer();
+  let customer;
+  try {
+    customer = await retrieveCustomer();
+  } catch {
+    // The backend is unreachable. That doesn't mean the customer is signed out.
+    return <LoadError />;
+  }
+
   if (!customer) {
     redirect(`/${countryCode}/login`);
   }

@@ -1,11 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Heart, Menu, Moon, Search, Sun, User } from "lucide-react";
+import { Heart, Menu, Moon, Sun, User } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { HeaderSearch } from "./HeaderSearch";
+import { RegionSwitcher } from "./RegionSwitcher";
 import { ShowCarts } from "./show-carts";
 
 import {
@@ -31,7 +33,7 @@ export function Header() {
   const { setTheme, theme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const params = useParams();
-  const countryCode = (params?.countryCode as string) || "bn";
+  const countryCode = (params?.countryCode as string) || "bd";
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -41,19 +43,24 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 bg-canvas pt-safe">
       {/* Utility bar */}
-      <div className="bg-ink text-canvas">
-        <div className="container-page flex h-9 items-center justify-between text-[11px] uppercase tracking-[0.18em]">
-          <span className="text-stone">Free shipping on orders over $80</span>
-          <div className="hidden gap-6 md:flex text-stone">
-            <a href="#" className="hover:text-canvas transition-colors">
+      <div className="hidden bg-ink text-canvas md:block">
+        <div className="container-page flex min-h-9 items-center justify-end py-1 text-[11px] uppercase tracking-[0.18em]">
+          <div className="flex items-center gap-6 text-stone">
+            <Link
+              href={`/${countryCode}/contact`}
+              className="hover:text-canvas transition-colors"
+            >
               Help
-            </a>
-            <a href="#" className="hover:text-canvas transition-colors">
+            </Link>
+            <Link
+              href={`/${countryCode}/account/orders`}
+              className="hover:text-canvas transition-colors"
+            >
               Track Order
-            </a>
-            <a href="#" className="hover:text-canvas transition-colors">
-              EN / USD
-            </a>
+            </Link>
+            <div className="[&_select]:bg-transparent">
+              <RegionSwitcher />
+            </div>
           </div>
         </div>
       </div>
@@ -88,14 +95,7 @@ export function Header() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
-            <div className="hidden md:flex h-10 items-center gap-2 rounded-pill bg-cloud px-4 w-64">
-              <Search className="h-4 w-4 text-mute" />
-              <input
-                type="search"
-                placeholder="Search jerseys, teams, players"
-                className="w-full bg-transparent text-sm placeholder:text-mute outline-none"
-              />
-            </div>
+            <HeaderSearch className="hidden w-64 md:flex" />
             <Button
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               className="rounded-pill size-8 cursor-pointer"
@@ -128,6 +128,10 @@ export function Header() {
             <MobileHeaderSheet />
           </div>
         </div>
+
+        <div className="container-page pb-3 md:hidden">
+          <HeaderSearch className="flex" />
+        </div>
       </div>
     </header>
   );
@@ -137,7 +141,7 @@ export const MobileHeaderSheet = () => {
   const { setTheme, theme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const params = useParams();
-  const countryCode = (params?.countryCode as string) || "bn";
+  const countryCode = (params?.countryCode as string) || "bd";
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -202,6 +206,8 @@ export const MobileHeaderSheet = () => {
               <span>Wishlist</span>
             </Link>
           </SheetClose>
+
+          <RegionSwitcher />
 
           {mounted && (
             <div className="flex items-center justify-between mt-2 pt-4 border-t border-hairline-soft/50">

@@ -8,7 +8,7 @@ const FAQS = [
   },
   {
     q: "How long does shipping take?",
-    a: "Standard: 4–7 business days worldwide. Express: 2–3 business days. Free shipping on orders over $80.",
+    a: "Inside Dhaka: 24–48 hours, or the same day for orders placed before 1:00 PM. Elsewhere in Bangladesh: 2–4 days.",
   },
   {
     q: "Can I add custom name and number printing?",
@@ -20,7 +20,7 @@ const FAQS = [
   },
   {
     q: "What's your return policy?",
-    a: "30 days for unworn, unwashed kits without custom printing. Return shipping is free within the US and EU.",
+    a: "30 days for unworn, unwashed kits without custom printing.",
   },
   {
     q: "Do you restock sold-out kits?",
