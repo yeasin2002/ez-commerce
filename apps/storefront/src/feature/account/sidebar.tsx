@@ -8,9 +8,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { signout } from "@/lib/data/customer";
+import { CART_QUERY_KEY } from "@/lib/hooks/api/use-cart";
 import { cn } from "@/lib/utils";
 import {
-  IconBell,
   IconDashboard,
   IconHeart,
   IconLogout,
@@ -20,9 +21,10 @@ import {
   IconShoppingBag,
   IconUser,
 } from "@tabler/icons-react";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import React, { useState } from "react";
+import { usePathname } from "next/navigation";
+import React, { useState, useTransition } from "react";
 
 interface SidebarProps {
   countryCode: string;
@@ -30,7 +32,8 @@ interface SidebarProps {
 
 export function Sidebar({ countryCode }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [isLoggingOut, startLogout] = useTransition();
   const [isOpen, setIsOpen] = useState(false);
 
   // Setup navigation menu items matching the image
@@ -58,7 +61,6 @@ export function Sidebar({ countryCode }: SidebarProps) {
       href: `/${countryCode}/wishlist`,
       icon: <IconHeart size={18} className="shrink-0" />,
       exact: false,
-      badge: 8,
     },
     {
       name: "Profile",
@@ -72,20 +74,19 @@ export function Sidebar({ countryCode }: SidebarProps) {
       icon: <IconShield size={18} className="shrink-0" />,
       exact: false,
     },
-    {
-      name: "Notifications",
-      href: `/${countryCode}/account/notifications`,
-      icon: <IconBell size={18} className="shrink-0" />,
-      exact: false,
-      badge: 2,
-    },
   ];
 
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
-    // In future this will trigger Medusa sign out workflow
-    console.log("Mock logout triggered");
-    router.push(`/${countryCode}/login`);
+    startLogout(async () => {
+      try {
+        // Redirects to the login page, so the promise rejects with a redirect
+        // error that the transition passes on to Next.js.
+        await signout(countryCode);
+      } finally {
+        queryClient.setQueryData(CART_QUERY_KEY, null);
+      }
+    });
   };
 
   // Helper to check if item is currently active
@@ -112,7 +113,7 @@ export function Sidebar({ countryCode }: SidebarProps) {
               href={item.href}
               onClick={() => setIsOpen(false)}
               className={cn(
-                "flex items-center justify-between w-full h-11 px-4 text-xs font-semibold uppercase tracking-wider rounded-full transition-colors",
+                "flex items-center w-full h-11 px-4 text-xs font-semibold uppercase tracking-wider rounded-full transition-colors",
                 active
                   ? "bg-ink text-canvas font-bold"
                   : "text-ink/70 hover:bg-cloud/50 hover:text-ink",
@@ -122,16 +123,6 @@ export function Sidebar({ countryCode }: SidebarProps) {
                 {item.icon}
                 <span>{item.name}</span>
               </div>
-              {item.badge !== undefined && (
-                <span
-                  className={cn(
-                    "flex items-center justify-center min-w-5 h-5 px-1 rounded-full text-[10px] font-bold",
-                    active ? "bg-canvas text-ink" : "bg-cloud text-ink/80",
-                  )}
-                >
-                  {item.badge}
-                </span>
-              )}
             </Link>
           );
         })}
@@ -145,6 +136,7 @@ export function Sidebar({ countryCode }: SidebarProps) {
             setIsOpen(false);
             handleLogout(e);
           }}
+          disabled={isLoggingOut}
           className="flex items-center gap-3.5 w-full h-11 px-4 text-xs font-semibold uppercase tracking-wider text-sale hover:bg-sale/5 rounded-full transition-colors cursor-pointer text-left"
         >
           <IconLogout size={18} className="shrink-0" />

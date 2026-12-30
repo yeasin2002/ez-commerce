@@ -1,47 +1,39 @@
+"use client";
+
 import { BRANDING, SOCIAL_CONTACT } from "@/config";
 import Image from "next/image";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { RegionSwitcher } from "./RegionSwitcher";
 
 const COLS = [
   {
     title: "Shop",
     links: [
-      "New Arrivals",
-      "Best Sellers",
-      "National Teams",
-      "Club Kits",
-      "Retro",
-      "Accessories",
+      { label: "New Arrivals", to: "/shop?collection=new-arrivals" },
+      { label: "Best Sellers", to: "/shop?collection=best-sellers" },
+      { label: "National Teams", to: "/shop?category=national-teams" },
+      { label: "Club Kits", to: "/shop?category=club-jerseys" },
+      { label: "Retro", to: "/shop?category=retro-classics" },
     ],
   },
   {
     title: "Help",
     links: [
-      "Contact",
-      "Shipping",
-      "Returns",
-      "Size Guide",
-      "Track Order",
-      "FAQ",
-    ],
-  },
-  {
-    title: "Company",
-    links: [
-      "About",
-      "Sustainability",
-      "Press",
-      "Careers",
-      "Affiliates",
-      "Wholesale",
+      { label: "Contact", to: "/contact" },
+      { label: "Track Order", to: "/account/orders" },
     ],
   },
 ];
 
 export function Footer() {
+  const params = useParams();
+  const countryCode = (params?.countryCode as string) || "bd";
+
   return (
     <footer className="border-t border-hairline-soft bg-canvas pt-16">
       <div className="container-page">
-        <div className="grid gap-12 md:grid-cols-[1.5fr_repeat(3,1fr)]">
+        <div className="grid gap-12 md:grid-cols-[1.5fr_repeat(2,1fr)]">
           <div>
             <Image
               width={200}
@@ -60,8 +52,10 @@ export function Footer() {
               {SOCIAL_CONTACT.map((contact, i) => (
                 <a
                   key={i}
-                  href="#"
-                  aria-label="Social link"
+                  href={contact.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={contact.name}
                   className="flex h-10 w-10 items-center justify-center rounded-pill bg-cloud text-ink transition-colors hover:bg-ink hover:text-canvas"
                 >
                   <contact.icon className="h-4 w-4" />
@@ -77,13 +71,13 @@ export function Footer() {
               </h4>
               <ul className="space-y-3">
                 {col.links.map((l) => (
-                  <li key={l}>
-                    <a
-                      href="#"
+                  <li key={l.label}>
+                    <Link
+                      href={`/${countryCode}${l.to}`}
                       className="text-sm text-mute transition-colors hover:text-ink"
                     >
-                      {l}
-                    </a>
+                      {l.label}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -95,20 +89,7 @@ export function Footer() {
           <p className="text-xs text-mute">
             © {new Date().getFullYear()} {BRANDING.title}. All rights reserved.
           </p>
-          <div className="flex gap-6 text-xs text-mute">
-            <a href="#" className="hover:text-ink">
-              Privacy
-            </a>
-            <a href="#" className="hover:text-ink">
-              Terms
-            </a>
-            <a href="#" className="hover:text-ink">
-              Cookies
-            </a>
-            <a href="#" className="hover:text-ink">
-              Accessibility
-            </a>
-          </div>
+          <RegionSwitcher />
         </div>
       </div>
     </footer>

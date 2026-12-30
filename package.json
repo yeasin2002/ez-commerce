@@ -11,11 +11,11 @@
     "start": "turbo start",
     "lint": "turbo lint",
     "test": "turbo test",
-    "backend:seed": "turbo seed --filter=@dtc/backend",
+    "backend:seed": "turbo db:seed --filter=@dtc/backend",
     "backend:dev": "turbo dev --filter=@dtc/backend",
     "backend:podman:up": "turbo podman:up --filter=@dtc/backend",
     "backend:podman:down": "turbo podman:down --filter=@dtc/backend",
-    "storefront:dev": "turbo dev --filter=@dtc/storefront"
+    "storefront:dev": "turbo dev --filter=storefront"
   },
   "devDependencies": {
     "@medusajs/eslint-plugin": "2.16.0",

@@ -7,6 +7,8 @@ import {
   applyPromotions as serverApplyPromotions,
 } from "@lib/data/cart";
 import { HttpTypes } from "@medusajs/types";
+import { useParams } from "next/navigation";
+import { useRegions } from "./use-regions";
 
 export const CART_QUERY_KEY = ["cart"] as const;
 
@@ -15,10 +17,26 @@ export const useCart = () => {
     queryKey: CART_QUERY_KEY,
     queryFn: async () => {
       const cart = await retrieveCart();
-      return cart;
+      // A completed cart is already an order.
+      return cart?.completed_at ? null : cart;
     },
     staleTime: 1000 * 60 * 2, // 2 minutes
   });
+};
+
+// The cart's currency, or the current country's while there is no cart.
+export const useCartCurrency = () => {
+  const params = useParams();
+  const { data: cart } = useCart();
+  const { data: regions } = useRegions();
+
+  return (
+    cart?.currency_code ??
+    regions?.find((region) =>
+      region.countries?.some(({ iso_2 }) => iso_2 === params?.countryCode),
+    )?.currency_code ??
+    ""
+  );
 };
 
 export const useAddToCart = () => {

@@ -80,14 +80,12 @@ export default function RegisterPage({ params }: PageProps) {
         setIsSubmitted(true);
         reset();
         setTimeout(() => {
-          router.push(`/${countryCode}/otp?email=${encodeURIComponent(data.email)}`);
+          router.push(`/${countryCode}/verify-email?email=${encodeURIComponent(data.email)}`);
         }, 2000);
       } else {
         setIsSubmitted(true);
         reset();
-        setTimeout(() => {
-          router.push(`/${countryCode}/account`);
-        }, 1200);
+        router.push(`/${countryCode}/account`);
       }
     } catch (e) {
       setApiError(

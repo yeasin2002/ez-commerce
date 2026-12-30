@@ -1,34 +1,44 @@
+"use client";
+
 import Image from "next/image";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 
 const TILES = [
   {
     title: "Anticipated Matchup",
     caption: "El Clásico Kits — Shop the Rivalry",
+    query: "category=club-jerseys",
     image:
       "https://images.unsplash.com/photo-1518604666860-9ed391f76460?w=1000&q=80",
   },
   {
     title: "The Playmakers",
     caption: "Signature editions from top scorers",
+    query: "collection=best-sellers",
     image:
       "https://images.unsplash.com/photo-1552667466-07770ae110d0?w=1000&q=80",
   },
   {
     title: "Champions of Europe",
     caption: "UCL winners' collection",
+    query: "collection=retro-legends",
     image:
       "https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?w=1000&q=80",
   },
 ];
 
 export function EditorialTiles() {
+  const params = useParams();
+  const countryCode = (params?.countryCode as string) || "bd";
+
   return (
     <section className="py-8">
       <div className="container-page grid gap-4 md:grid-cols-3 md:gap-6">
         {TILES.map((t) => (
-          <a
+          <Link
             key={t.title}
-            href="#"
+            href={`/${countryCode}/shop?${t.query}`}
             className="group relative aspect-[3/4] overflow-hidden bg-ink"
           >
             <Image
@@ -50,7 +60,7 @@ export function EditorialTiles() {
                 Shop Now
               </span>
             </div>
-          </a>
+          </Link>
         ))}
       </div>
     </section>

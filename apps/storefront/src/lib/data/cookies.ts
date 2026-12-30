@@ -129,6 +129,45 @@ export const removePendingCustomer = async () => {
   });
 };
 
+export type PendingVerification = { email: string; token: string };
+
+// Requesting a new verification code needs the token returned by the login that
+// was blocked. It is kept in an httpOnly cookie so the browser can't read it.
+export const setPendingVerification = async (
+  verification: PendingVerification,
+) => {
+  const cookies = await nextCookies();
+  cookies.set("_medusa_pending_verification", JSON.stringify(verification), {
+    maxAge: 60 * 60,
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+  });
+};
+
+export const getPendingVerification =
+  async (): Promise<PendingVerification | null> => {
+    const cookies = await nextCookies();
+    const value = cookies.get("_medusa_pending_verification")?.value;
+
+    if (!value) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(value) as PendingVerification;
+    } catch {
+      return null;
+    }
+  };
+
+export const removePendingVerification = async () => {
+  const cookies = await nextCookies();
+  cookies.set("_medusa_pending_verification", "", {
+    maxAge: -1,
+  });
+};
+
 export const getCartId = async () => {
   const cookies = await nextCookies();
   return cookies.get("_medusa_cart_id")?.value;

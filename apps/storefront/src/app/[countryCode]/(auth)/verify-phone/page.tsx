@@ -34,8 +34,6 @@ export default function VerifyPhonePage({ params }: PageProps) {
 
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [resendStatus, setResendStatus] = useState<string | null>(null);
-  const [isResending, setIsResending] = useState(false);
 
   const {
     register,
@@ -51,10 +49,9 @@ export default function VerifyPhonePage({ params }: PageProps) {
 
   const onSubmit = async (data: VerifyFormData) => {
     setApiError(null);
-    setResendStatus(null);
 
     try {
-      const res = await verifyPhoneCode(data.code, phone);
+      const res = await verifyPhoneCode(data.code);
       if (res.success) {
         setIsSubmitted(true);
         reset();
@@ -71,17 +68,9 @@ export default function VerifyPhonePage({ params }: PageProps) {
     }
   };
 
-  const handleResend = async () => {
-    setIsResending(true);
-    setApiError(null);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      setResendStatus("New code sent to your phone (or check terminal).");
-    } catch {
-      setResendStatus("Failed to resend code.");
-    } finally {
-      setIsResending(false);
-    }
+  // The backend has no phone verification provider, so no code can be sent.
+  const handleResend = () => {
+    setApiError("Sending codes by phone isn't available yet.");
   };
 
   if (isSubmitted) {
@@ -112,11 +101,11 @@ export default function VerifyPhonePage({ params }: PageProps) {
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           {phone ? (
             <>
-              Enter the verification code sent to{" "}
+              Enter the verification code for{" "}
               <strong className="text-foreground">{phone}</strong>.
             </>
           ) : (
-            "Please enter the verification code sent to your mobile phone."
+            "Please enter your phone verification code."
           )}
         </p>
       </div>
@@ -139,22 +128,15 @@ export default function VerifyPhonePage({ params }: PageProps) {
           </div>
         )}
 
-        {resendStatus && (
-          <div className="text-[11px] text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-4 py-2 rounded-full text-center font-medium animate-in fade-in duration-300">
-            {resendStatus}
-          </div>
-        )}
-
         {/* Resend Code Link */}
         <div className="flex justify-end mt-0.5">
           <button
             type="button"
             onClick={handleResend}
-            disabled={isResending}
             className="text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center gap-1"
           >
-            <RefreshCw className={`h-3 w-3 ${isResending ? "animate-spin" : ""}`} />
-            {isResending ? "Resending..." : "Resend Code?"}
+            <RefreshCw className="h-3 w-3" />
+            Resend Code?
           </button>
         </div>
       </div>

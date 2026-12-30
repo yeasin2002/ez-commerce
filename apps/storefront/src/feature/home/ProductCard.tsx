@@ -46,9 +46,11 @@ export function ProductCard({
   priority?: boolean;
 }) {
   const params = useParams();
-  const countryCode = (params?.countryCode as string) || "us";
+  const countryCode = (params?.countryCode as string) || "bd";
   const productLink = `/${countryCode}/shop/${product.handle || product.id}`;
-  const onSale = product.original && product.original > product.price;
+  const onSale = product.originalPrice &&
+    product.original &&
+    product.original > product.price;
 
   const addToCartMutation = useAddToCart();
 
@@ -57,10 +59,7 @@ export function ProductCard({
     e.stopPropagation();
 
     const targetVariantId = product.variantId;
-    if (!targetVariantId) {
-      console.warn("No variant ID available for product:", product.name);
-      return;
-    }
+    if (!targetVariantId) return;
 
     addToCartMutation.mutate({
       variantId: targetVariantId,
@@ -112,24 +111,28 @@ export function ProductCard({
             <span
               className={`text-sm font-bold ${onSale ? "text-sale" : "text-ink"}`}
             >
-              {product.calculatedPrice || `$${product.price.toFixed(2)}`}
+              {product.calculatedPrice || "Price unavailable"}
             </span>
             {onSale ? (
               <span className="text-xs text-mute line-through">
-                {product.originalPrice || `$${product.original!.toFixed(2)}`}
+                {product.originalPrice}
               </span>
             ) : null}
           </div>
           <div className="mt-2.5">
             <button
               onClick={handleQuickAdd}
-              disabled={addToCartMutation.isPending}
-              className="h-9 px-5 rounded-pill bg-ink text-[11px] font-semibold uppercase tracking-wider text-canvas hover:bg-charcoal transition-colors cursor-pointer border-0 flex items-center justify-center gap-2"
+              disabled={addToCartMutation.isPending || !product.variantId}
+              className="h-9 px-5 rounded-pill bg-ink text-[11px] font-semibold uppercase tracking-wider text-canvas hover:bg-charcoal transition-colors cursor-pointer border-0 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {addToCartMutation.isPending ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : addToCartMutation.isSuccess ? (
                 "Added!"
+              ) : !product.variantId ? (
+                "Sold Out"
+              ) : addToCartMutation.isError ? (
+                "Couldn't add, retry"
               ) : (
                 "Quick Add"
               )}
@@ -176,13 +179,17 @@ export function ProductCard({
         <div className="absolute inset-x-3 bottom-3 z-10 translate-y-3 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           <button
             onClick={handleQuickAdd}
-            disabled={addToCartMutation.isPending}
-            className="h-10 w-full rounded-pill bg-ink text-xs font-semibold uppercase tracking-wider text-canvas flex items-center justify-center gap-2 cursor-pointer border-0"
+            disabled={addToCartMutation.isPending || !product.variantId}
+            className="h-10 w-full rounded-pill bg-ink text-xs font-semibold uppercase tracking-wider text-canvas flex items-center justify-center gap-2 cursor-pointer border-0 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {addToCartMutation.isPending ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : addToCartMutation.isSuccess ? (
               "Added!"
+            ) : !product.variantId ? (
+              "Sold Out"
+            ) : addToCartMutation.isError ? (
+              "Couldn't add, retry"
             ) : (
               "Quick Add"
             )}
@@ -201,11 +208,11 @@ export function ProductCard({
           <span
             className={`text-sm font-semibold ${onSale ? "text-sale" : "text-ink"}`}
           >
-            {product.calculatedPrice || `$${product.price.toFixed(2)}`}
+            {product.calculatedPrice || "Price unavailable"}
           </span>
           {onSale ? (
             <span className="text-xs text-mute line-through">
-              {product.originalPrice || `$${product.original!.toFixed(2)}`}
+              {product.originalPrice}
             </span>
           ) : null}
         </div>

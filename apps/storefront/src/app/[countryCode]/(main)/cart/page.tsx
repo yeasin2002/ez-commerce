@@ -4,6 +4,7 @@ import React, { use, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
+  Banknote,
   Plus,
   Minus,
   Trash2,
@@ -13,12 +14,12 @@ import {
   Headphones,
   ShoppingBag,
   Truck,
-  Lock,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   useCart,
+  useCartCurrency,
   useUpdateLineItem,
   useDeleteLineItem,
   useApplyPromotion,
@@ -43,7 +44,7 @@ export default function CartPage({ params }: PageProps) {
   const [promoError, setPromoError] = useState<string | null>(null);
 
   const items = cart?.items || [];
-  const currencyCode = cart?.currency_code || "usd";
+  const currencyCode = useCartCurrency();
 
   const handleUpdateQty = (lineId: string, currentQty: number, delta: number) => {
     const newQty = currentQty + delta;
@@ -73,17 +74,10 @@ export default function CartPage({ params }: PageProps) {
   };
 
   // Cart Calculations
-  const subtotal = cart?.subtotal ?? 0;
+  const subtotal = cart?.item_subtotal ?? 0;
   const discountTotal = cart?.discount_total ?? 0;
   const shippingCost = cart?.shipping_total ?? 0;
   const finalTotal = cart?.total ?? subtotal;
-
-  const freeShippingThreshold = 100; // Free shipping on orders over $100
-  const remainingForFreeShipping = Math.max(0, freeShippingThreshold - finalTotal);
-  const progressPercent = Math.min(
-    (finalTotal / freeShippingThreshold) * 100,
-    100,
-  );
 
   const formatCurrency = (val: number) => {
     return convertToLocale({ amount: val, currency_code: currencyCode });
@@ -365,7 +359,9 @@ export default function CartPage({ params }: PageProps) {
               <div className="flex items-center justify-between text-xs text-ink/80 font-sans">
                 <span>Shipping</span>
                 <span className="font-semibold text-ink">
-                  {shippingCost > 0 ? formatCurrency(shippingCost) : "Free"}
+                  {cart?.shipping_methods?.length
+                    ? formatCurrency(shippingCost)
+                    : "Calculated at checkout"}
                 </span>
               </div>
             </div>
@@ -376,58 +372,11 @@ export default function CartPage({ params }: PageProps) {
                 <span className="text-xs font-bold uppercase tracking-wider text-ink font-sans">
                   Total
                 </span>
-                <span className="block text-[9px] text-mute font-sans mt-0.5 leading-none">
-                  Inclusive of VAT
-                </span>
               </div>
               <div className="text-right">
                 <span className="text-2xl font-bold tracking-tight text-ink font-sans">
                   {formatCurrency(finalTotal)}
                 </span>
-              </div>
-            </div>
-
-            {/* Free Shipping Progress bar */}
-            <div className="bg-cloud/20 border border-hairline-soft/80 rounded-xl p-4 mt-6">
-              <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-full bg-[#0f766e]/10 text-[#0f766e] flex items-center justify-center shrink-0">
-                  <Truck className="h-4.5 w-4.5" />
-                </div>
-                <div className="min-w-0">
-                  {finalTotal >= freeShippingThreshold ? (
-                    <>
-                      <h4 className="text-xs font-bold text-ink font-sans">
-                        You&apos;re eligible for free shipping!
-                      </h4>
-                      <p className="text-[10px] text-mute mt-0.5 font-sans leading-relaxed">
-                        Free shipping has been applied to your order.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <h4 className="text-xs font-bold text-ink font-sans">
-                        Free shipping on orders over{" "}
-                        {formatCurrency(freeShippingThreshold)}
-                      </h4>
-                      <p className="text-[10px] text-mute mt-0.5 font-sans leading-relaxed">
-                        Add {formatCurrency(remainingForFreeShipping)} more to
-                        get free shipping!
-                      </p>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="w-full h-1.5 bg-cloud rounded-full overflow-hidden mt-3">
-                <div
-                  className="h-full bg-[#0f766e] rounded-full transition-all duration-500"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-
-              <div className="flex justify-end text-[9px] font-bold text-mute mt-1.5 font-sans tracking-wide">
-                {formatCurrency(finalTotal)} /{" "}
-                {formatCurrency(freeShippingThreshold)}
               </div>
             </div>
 
@@ -441,28 +390,6 @@ export default function CartPage({ params }: PageProps) {
                   Proceed to Checkout
                 </Button>
               </Link>
-            </div>
-
-            {/* Accept Cards badging */}
-            <div className="mt-5 border-t border-hairline-soft pt-4 flex flex-col items-center gap-3">
-              <span className="text-[10px] text-mute font-bold uppercase tracking-wide font-sans">
-                We Accept
-              </span>
-              <div className="flex gap-1.5">
-                <div className="w-8 h-5 rounded border border-hairline bg-canvas flex items-center justify-center text-[7px] font-bold text-blue-800 tracking-wider font-sans select-none italic shrink-0">
-                  VISA
-                </div>
-                <div className="w-8 h-5 rounded border border-hairline bg-canvas flex items-center justify-center gap-0.5 select-none shrink-0 overflow-hidden">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#eb001b] -mr-1" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#ff5f00] opacity-90" />
-                </div>
-                <div className="w-8 h-5 rounded border border-hairline bg-[#017cc2] flex items-center justify-center text-[6px] font-extrabold text-canvas tracking-wider font-sans select-none shrink-0">
-                  AMEX
-                </div>
-                <div className="w-8 h-5 rounded border border-hairline bg-canvas flex items-center justify-center text-[7px] font-semibold text-blue-900 tracking-tighter font-sans select-none shrink-0">
-                  Diners
-                </div>
-              </div>
             </div>
           </div>
 
@@ -478,14 +405,15 @@ export default function CartPage({ params }: PageProps) {
             <div className="flex items-center gap-3 text-xs text-ink/80 font-sans">
               <Truck className="h-4 w-4 text-mute shrink-0" />
               <span>
-                <strong>Fast Delivery</strong> &nbsp;Delivery within 2-4
-                business days
+                <strong>Fast Delivery</strong> &nbsp;24-48 hours in Dhaka, 2-4
+                days elsewhere in Bangladesh
               </span>
             </div>
             <div className="flex items-center gap-3 text-xs text-ink/80 font-sans">
-              <Lock className="h-4 w-4 text-mute shrink-0" />
+              <Banknote className="h-4 w-4 text-mute shrink-0" />
               <span>
-                <strong>Safe & Secure Payments</strong> &nbsp;Powered by Stripe
+                <strong>Cash on Delivery</strong> &nbsp;Pay when your order
+                arrives
               </span>
             </div>
           </div>

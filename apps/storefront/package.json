@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start --port 8000",
     "lint": "eslint",
+    "test:e2e": "playwright test",
     "format": "prettier --check \"**/*.{ts,tsx}\"",
     "format:fix": "prettier --write \"**/*.{ts,tsx}\"",
     "cap:sync": "cap sync",
@@ -56,6 +57,7 @@
   "devDependencies": {
     "@capacitor/cli": "^7.6.8",
     "@medusajs/types": "2.17.2",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@tanstack/eslint-plugin-query": "^5.101.4",
     "@types/lodash": "^4.17.25",

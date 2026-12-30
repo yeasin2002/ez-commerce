@@ -2,16 +2,14 @@
 
 import { sdk } from "@lib/config";
 import medusaError from "@lib/util/medusa-error";
-import { getAuthHeaders, getCacheOptions } from "./cookies";
+import { FetchError } from "@medusajs/js-sdk";
+import { getAuthHeaders } from "./cookies";
 import { HttpTypes } from "@medusajs/types";
 
+// Returns null when the order does not exist or may not be seen by this customer.
 export const retrieveOrder = async (id: string) => {
   const headers = {
     ...(await getAuthHeaders()),
-  };
-
-  const next = {
-    ...(await getCacheOptions("orders")),
   };
 
   return sdk.client
@@ -22,11 +20,14 @@ export const retrieveOrder = async (id: string) => {
           "*payment_collections.payments,*items,*items.metadata,*items.variant,*items.product",
       },
       headers,
-      next,
-      cache: "force-cache",
+      // Order status changes in the admin, so it is always read fresh.
+      cache: "no-store",
     })
     .then(({ order }) => order)
-    .catch((err) => medusaError(err));
+    .catch((err) => {
+      if (err instanceof FetchError && err.status === 404) return null;
+      return medusaError(err);
+    });
 };
 
 export const listOrders = async (
@@ -36,10 +37,6 @@ export const listOrders = async (
 ) => {
   const headers = {
     ...(await getAuthHeaders()),
-  };
-
-  const next = {
-    ...(await getCacheOptions("orders")),
   };
 
   return sdk.client
@@ -53,8 +50,8 @@ export const listOrders = async (
         ...filters,
       },
       headers,
-      next,
-      cache: "force-cache",
+      // Order status changes in the admin, so it is always read fresh.
+      cache: "no-store",
     })
     .then(({ orders }) => orders)
     .catch((err) => medusaError(err));

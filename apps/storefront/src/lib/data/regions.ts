@@ -51,7 +51,7 @@ export const getRegion = async (countryCode: string) => {
     });
   });
 
-  let region = countryCode ? regionMap.get(countryCode) : regionMap.get("us");
+  let region = countryCode ? regionMap.get(countryCode) : regionMap.get("bd");
 
   if (!region && regions && regions.length > 0) {
     region = regions[0];

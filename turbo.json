@@ -18,8 +18,14 @@
     "test": {
       "outputs": []
     },
-    "seed": {
-      "outputs": []
+    "db:seed": {
+      "cache": false
+    },
+    "podman:up": {
+      "cache": false
+    },
+    "podman:down": {
+      "cache": false
     }
   }
 }

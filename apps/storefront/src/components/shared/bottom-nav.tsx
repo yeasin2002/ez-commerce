@@ -10,7 +10,7 @@ import { triggerHaptic, useIsNative } from "@/lib/capacitor";
 export function BottomNav() {
   const pathname = usePathname();
   const params = useParams();
-  const countryCode = (params?.countryCode as string) || "bn";
+  const countryCode = (params?.countryCode as string) || "bd";
   const isNative = useIsNative();
 
   // Strict check: Never show on web browser (even in responsive/mobile dev tools mode)

@@ -1,6 +1,6 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { productsApi } from "@lib/api/products";
-import { useRegions } from "./use-regions";
+import { useRegion } from "./use-regions";
 import { useCollectionByHandle } from "./use-collections";
 
 export const PRODUCT_KEYS = {
@@ -14,44 +14,28 @@ export const PRODUCT_KEYS = {
     ["products", "detail", id, queryParams] as const,
 };
 
+/** Every product matching the search term, category and collection. */
 export const useProducts = (
   countryCode: string,
-  categoryId?: string,
-  collectionId?: string,
+  filters: { q?: string; categoryId?: string; collectionId?: string } = {},
+  enabled = true,
 ) => {
-  const { data: regions } = useRegions();
+  const { region, isError: isRegionError } = useRegion(countryCode);
+  const { q, categoryId, collectionId } = filters;
 
-  const region =
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === countryCode?.toLowerCase())) ||
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === "bd")) ||
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === "us")) ||
-    regions?.[0];
-
-  return useInfiniteQuery({
-    queryKey: PRODUCT_KEYS.list({
-      countryCode,
-      categoryId,
-      collectionId,
-      regionId: region?.id,
-    }),
-    queryFn: ({ pageParam }) => {
-      const offset = pageParam * 24;
-      const queryParams: Record<string, unknown> = {
-        limit: 24,
-        offset,
-        ...(region?.id ? { region_id: region.id } : {}),
+  const query = useQuery({
+    queryKey: PRODUCT_KEYS.list({ q, categoryId, collectionId, regionId: region?.id }),
+    queryFn: () =>
+      productsApi.listAll({
+        region_id: region!.id,
+        ...(q ? { q } : {}),
         ...(categoryId ? { category_id: [categoryId] } : {}),
         ...(collectionId ? { collection_id: [collectionId] } : {}),
-      };
-      return productsApi.list(queryParams);
-    },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => {
-      const currentCount = allPages.length * 24;
-      return lastPage.count > currentCount ? allPages.length : null;
-    },
-    enabled: !!regions,
+      }),
+    enabled: enabled && !!region,
   });
+
+  return { ...query, isError: query.isError || isRegionError };
 };
 
 export const useCollectionProducts = (
@@ -59,15 +43,9 @@ export const useCollectionProducts = (
   collectionHandle?: string,
   limit: number = 8,
 ) => {
-  const { data: regions } = useRegions();
+  const { region } = useRegion(countryCode);
   const { data: collection, isLoading: isCollectionLoading } =
     useCollectionByHandle(collectionHandle || "");
-
-  const region =
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === countryCode?.toLowerCase())) ||
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === "bd")) ||
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === "us")) ||
-    regions?.[0];
 
   const query = useQuery({
     queryKey: PRODUCT_KEYS.collection(collectionHandle || "", {
@@ -86,7 +64,7 @@ export const useCollectionProducts = (
         ...(region?.id ? { region_id: region.id } : {}),
       });
     },
-    enabled: !!regions && !!collection?.id && !!collectionHandle,
+    enabled: !!region && !!collection?.id && !!collectionHandle,
   });
 
   return {
@@ -97,13 +75,7 @@ export const useCollectionProducts = (
 };
 
 export const useProduct = (id: string, countryCode?: string) => {
-  const { data: regions } = useRegions();
-
-  const region =
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === countryCode?.toLowerCase())) ||
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === "bd")) ||
-    regions?.find((r) => r.countries?.some((c) => c?.iso_2?.toLowerCase() === "us")) ||
-    regions?.[0];
+  const { region } = useRegion(countryCode);
 
   return useQuery({
     queryKey: PRODUCT_KEYS.detail(id, { countryCode, regionId: region?.id }),
@@ -112,6 +84,6 @@ export const useProduct = (id: string, countryCode?: string) => {
         id,
         region?.id ? { region_id: region.id } : undefined,
       ),
-    enabled: !!id && !!regions,
+    enabled: !!id && !!region,
   });
 };
