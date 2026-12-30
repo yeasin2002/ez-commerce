@@ -292,6 +292,31 @@ medusaIntegrationTestRunner({
       });
     });
 
+    describe("password attempt limit", () => {
+      it("blocks an account after 10 wrong passwords and leaves others alone", async () => {
+        const target = "limit-target@example.com";
+        const other = "limit-other@example.com";
+        await createCustomer(target);
+        await createCustomer(other);
+
+        for (let i = 0; i < 10; i++) {
+          expect((await login(target, "wrong-password")).status).toBe(401);
+        }
+        expect((await login(target)).status).toBe(429);
+        expect((await login(other)).status).toBe(200);
+      });
+
+      it("starts over after a successful login", async () => {
+        const email = "limit-reset@example.com";
+        await createCustomer(email);
+
+        for (let round = 0; round < 2; round++) {
+          for (let i = 0; i < 9; i++) await login(email, "wrong-password");
+          expect((await login(email)).status).toBe(200);
+        }
+      });
+    });
+
     describe("Dhaka shipping rates", () => {
       it("offers the Dhaka options only for BD-13", async () => {
         expect(amounts(await listOptions(await createCart(DHAKA)))).toEqual([80, 180]);
