@@ -6,6 +6,11 @@ import type {
 export default async function authNotificationSubscriber({
   event: { name, data },
 }: SubscriberArgs<Record<string, unknown>>) {
+  // The payload contains live reset/verification tokens
+  if (process.env.NODE_ENV === "production") {
+    return
+  }
+
   const timestamp = new Date().toLocaleTimeString()
 
   console.log("\n\x1b[35m============================================================\x1b[0m")

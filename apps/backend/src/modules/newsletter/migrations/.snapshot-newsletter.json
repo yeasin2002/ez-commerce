@@ -91,6 +91,15 @@
       "schema": "public",
       "indexes": [
         {
+          "keyName": "IDX_newsletter_subscriber_email_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_newsletter_subscriber_email_unique\" ON \"newsletter_subscriber\" (\"email\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "IDX_newsletter_subscriber_deleted_at",
           "columnNames": [],
           "composite": false,

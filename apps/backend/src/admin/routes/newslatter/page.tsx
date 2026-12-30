@@ -86,8 +86,8 @@ const AdminNewsletterPage = () => {
 
         <div className="flex items-center gap-2">
           <Text size="small" className="text-ui-fg-subtle">Sort:</Text>
-          <Select value={order} onValueChange={(val) => setOrder(val as "desc" | "asc")}>
-            <Select.Trigger size="small" className="w-36">
+          <Select size="small" value={order} onValueChange={(val) => setOrder(val as "desc" | "asc")}>
+            <Select.Trigger className="w-36">
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
@@ -110,27 +110,27 @@ const AdminNewsletterPage = () => {
           <Table.Body>
             {isLoading ? (
               <Table.Row>
-                <Table.Cell colSpan={3} className="h-32 text-center">
+                <td colSpan={3} className="h-32 text-center">
                   <div className="flex items-center justify-center gap-2 text-ui-fg-subtle">
                     <Spinner className="animate-spin" />
                     <span>Loading subscribers...</span>
                   </div>
-                </Table.Cell>
+                </td>
               </Table.Row>
             ) : isError ? (
               <Table.Row>
-                <Table.Cell colSpan={3} className="h-32 text-center text-ui-fg-error">
+                <td colSpan={3} className="h-32 text-center text-ui-fg-error">
                   Failed to load subscribers.{" "}
                   <Button size="small" variant="secondary" onClick={() => refetch()}>
                     Retry
                   </Button>
-                </Table.Cell>
+                </td>
               </Table.Row>
             ) : data?.subscribers.length === 0 ? (
               <Table.Row>
-                <Table.Cell colSpan={3} className="h-32 text-center text-ui-fg-subtle">
+                <td colSpan={3} className="h-32 text-center text-ui-fg-subtle">
                   No newsletter subscribers found.
-                </Table.Cell>
+                </td>
               </Table.Row>
             ) : (
               data?.subscribers.map((subscriber) => (

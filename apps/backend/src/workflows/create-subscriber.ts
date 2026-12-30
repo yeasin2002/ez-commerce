@@ -10,14 +10,16 @@ export const createSubscriberStep = createStep(
   "create-subscriber",
   async (input: CreateSubscriberInput, { container }) => {
     const newsletterService: NewsletterModuleService = container.resolve(NEWSLETTER_MODULE);
-    
+    const email = input.email.toLowerCase();
+
     // Check if subscriber already exists
-    const existing = await newsletterService.listSubscribers({ email: input.email });
+    const existing = await newsletterService.listSubscribers({ email });
     if (existing.length > 0) {
-      return new StepResponse(existing[0], existing[0].id);
+      // No compensation data: this run did not create the row, so a rollback must not delete it
+      return new StepResponse(existing[0]);
     }
 
-    const subscriber = await newsletterService.createSubscribers(input);
+    const subscriber = await newsletterService.createSubscribers({ email });
     return new StepResponse(subscriber, subscriber.id);
   },
   async (subscriberId, { container }) => {
