@@ -68,13 +68,10 @@ async function requestVerificationEmail(
         authorization: `Bearer ${token}`,
       },
     );
-    console.log(
-      `\x1b[32m[Storefront Auth]\x1b[0m Verification code requested for: \x1b[1m\x1b[36m${email}\x1b[0m`,
-    );
     return true;
   } catch (err) {
     console.warn(
-      `\x1b[33m[Storefront Auth Notice]\x1b[0m Verification request skipped/failed:`,
+      `[Storefront Auth Notice] Verification request skipped/failed:`,
       err instanceof Error ? err.message : String(err),
     );
     return false;
@@ -149,10 +146,6 @@ export async function signup(
     phone: (formData.get("phone") as string)?.trim(),
   };
 
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Registering customer account: \x1b[1m\x1b[36m${customerForm.email}\x1b[0m`,
-  );
-
   try {
     await sdk.auth.register("customer", "emailpass", {
       email: customerForm.email,
@@ -164,10 +157,12 @@ export async function signup(
     // is expected; the customer can log in to link a customer record.
     if (
       fetchError.statusText !== "Unauthorized" &&
-      !fetchError.message?.toLowerCase().includes("identity with email already exists") &&
+      !fetchError.message
+        ?.toLowerCase()
+        .includes("identity with email already exists") &&
       !String(error).toLowerCase().includes("already exists")
     ) {
-      console.error("\x1b[31m[Storefront Auth Register Error]\x1b[0m", error);
+      console.error("[Storefront Auth Register Error]", error);
       return { state: "error", error: fetchError.message || String(error) };
     }
   }
@@ -186,10 +181,6 @@ export async function login(
   const email = (formData.get("email") as string)?.trim().toLowerCase();
   const password = formData.get("password") as string;
 
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Logging in: \x1b[1m\x1b[36m${email}\x1b[0m`,
-  );
-
   return completeLogin(email, password);
 }
 
@@ -203,7 +194,7 @@ async function completeLogin(
   try {
     result = await sdk.auth.login("customer", "emailpass", { email, password });
   } catch (error) {
-    console.error("\x1b[31m[Storefront Auth Login Error]\x1b[0m", error);
+    console.error("[Storefront Auth Login Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return {
       state: "error",
@@ -227,16 +218,16 @@ async function completeLogin(
     "verification_required" in result &&
     result.verification_required
   ) {
-    console.log(
-      `\n\x1b[33m⚡ [Storefront Auth Verification Required]\x1b[0m for: \x1b[1m${email}\x1b[0m`,
-    );
     try {
       if ("token" in result && result.token) {
         await setPendingVerification({ email, token: result.token });
         await requestVerificationEmail(email, result.token);
       }
     } catch (err) {
-      console.warn("[Storefront Auth] Failed to trigger verification email:", err);
+      console.warn(
+        "[Storefront Auth] Failed to trigger verification email:",
+        err,
+      );
     }
     return { state: "verification_required", email };
   }
@@ -277,7 +268,7 @@ async function completeLogin(
         password,
       })) as string;
     } catch (error) {
-      console.error("\x1b[31m[Storefront Auth Profile Creation Error]\x1b[0m", error);
+      console.error("[Storefront Auth Profile Creation Error]", error);
       return { state: "error", error: String(error) };
     }
 
@@ -293,10 +284,9 @@ async function completeLogin(
   try {
     await transferCart();
   } catch (error) {
-    console.warn("\x1b[33m[Storefront Cart Transfer Warning]\x1b[0m", error);
+    console.warn("[Storefront Cart Transfer Warning]", error);
   }
 
-  console.log(`\x1b[32m✔ [Storefront Auth Success]\x1b[0m Authenticated \x1b[1m${email}\x1b[0m`);
   return { state: "success" };
 }
 
@@ -306,18 +296,13 @@ export async function requestPasswordReset(
 ): Promise<{ success: boolean; error?: string }> {
   const normalizedEmail = email?.trim().toLowerCase();
 
-  console.log("\n\x1b[35m============================================================\x1b[0m");
-  console.log(`\x1b[33m🔑 [PASSWORD RESET INITIATED]\x1b[0m for: \x1b[1m\x1b[36m${normalizedEmail}\x1b[0m`);
-  console.log("\x1b[90m(If no email service is hooked up yet, check the backend terminal for the generated reset token)\x1b[0m");
-  console.log("\x1b[35m============================================================\x1b[0m\n");
-
   try {
     await sdk.auth.resetPassword("customer", "emailpass", {
       identifier: normalizedEmail,
     });
     return { success: true };
   } catch (error) {
-    console.error("\x1b[31m[Password Reset Request Error]\x1b[0m", error);
+    console.error("[Password Reset Request Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, error: message };
   }
@@ -328,10 +313,6 @@ export async function resetPasswordWithToken(
   token: string,
   newPassword: string,
 ): Promise<{ success: boolean; error?: string }> {
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Updating password with reset token...`,
-  );
-
   try {
     await sdk.auth.updateProvider(
       "customer",
@@ -341,10 +322,9 @@ export async function resetPasswordWithToken(
       },
       token.trim(),
     );
-    console.log(`\x1b[32m✔ [Password Reset Successful]\x1b[0m Password updated.`);
     return { success: true };
   } catch (error) {
-    console.error("\x1b[31m[Password Update Error]\x1b[0m", error);
+    console.error("[Password Update Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, error: message };
   }
@@ -356,16 +336,11 @@ export async function confirmEmailVerification(
 ): Promise<{ success: boolean; error?: string }> {
   const trimmedCode = code?.trim();
 
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Confirming verification code: \x1b[1m\x1b[33m${trimmedCode}\x1b[0m`,
-  );
-
   try {
     await sdk.auth.verification.confirm({ code: trimmedCode });
-    console.log(`\x1b[32m✔ [Verification Confirmed]\x1b[0m Code valid.`);
     return { success: true };
   } catch (error) {
-    console.error("\x1b[31m[Verification Confirm Error]\x1b[0m", error);
+    console.error("[Verification Confirm Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, error: message };
   }
@@ -409,7 +384,7 @@ export async function verifyPhoneCode(
     });
     return { success: true };
   } catch (error) {
-    console.warn("\x1b[33m[Phone Verification Notice]\x1b[0m", error);
+    console.warn("[Phone Verification Notice]", error);
     return { success: false, error: "Invalid verification code" };
   }
 }

@@ -1,24 +1,26 @@
 "use client";
 
+import { WishlistButton } from "@/components/shared/wishlist-button";
 import { useAddToCart, useCart } from "@lib/hooks/api/use-cart";
-import { PRODUCT_KEYS } from "@lib/hooks/api/use-products";
+import { PRODUCT_KEYS, useLiveProduct } from "@lib/hooks/api/use-products";
 import { getProductPrice } from "@lib/util/get-product-price";
-import { getProductSoldCount, getProductViewingCount } from "@lib/util/product";
 import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { HttpTypes } from "@medusajs/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Heart, Loader2, Minus, Plus } from "lucide-react";
+import { Check, Loader2, Minus, Plus } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ProductAccordions } from "./product-accordions";
 import { ShareButton } from "./share-button";
 import ShippingAndDeliveryCard from "./shipping-and-delivery.card";
 
 export function SingleProductInfo({
-  product,
+  initialProduct,
+  regionId,
 }: {
-  product: HttpTypes.StoreProduct;
+  initialProduct: HttpTypes.StoreProduct;
+  regionId?: string;
 }) {
+  const product = useLiveProduct(initialProduct, regionId);
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
 
@@ -41,22 +43,6 @@ export function SingleProductInfo({
   const addToCartMutation = useAddToCart();
   const queryClient = useQueryClient();
   const { data: cart } = useCart();
-
-  // Commented out metadata players/patches for generic PDP
-  // const players = getProductPlayers(product);
-  // const patches = getProductPatches(product);
-  const soldCount = getProductSoldCount(product);
-  const viewingCount = getProductViewingCount(product);
-
-  // const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>(
-  //   {
-  //     description: true,
-  //   },
-  // );
-
-  // const toggleAccordion = (key: string) => {
-  //   setOpenAccordions((prev) => ({ ...prev, [key]: !prev[key] }));
-  // };
 
   // Find active variant matching selected options
   const selectedVariant = product.variants?.find((v) =>
@@ -129,22 +115,11 @@ export function SingleProductInfo({
     <div className="flex flex-col gap-6 text-ink">
       {/* Badge & Title */}
       <div>
-        <div className="flex items-center gap-3">
-          {discountPercent ? (
-            <span className="inline-flex items-center rounded-pill bg-sale px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-canvas">
-              -{discountPercent}%
-            </span>
-          ) : null}
-          {soldCount ? (
-            <div className="flex items-center gap-1.5 text-xs text-sale font-medium">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sale opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-sale"></span>
-              </span>
-              <span>{soldCount} sold in last 10 hours</span>
-            </div>
-          ) : null}
-        </div>
+        {discountPercent ? (
+          <span className="inline-flex items-center rounded-pill bg-sale px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-canvas">
+            -{discountPercent}%
+          </span>
+        ) : null}
         <h1 className="mt-3 font-display text-3xl md:text-4xl uppercase tracking-wide leading-tight">
           {product.title}
         </h1>
@@ -163,14 +138,6 @@ export function SingleProductInfo({
       </div>
 
       <ShippingAndDeliveryCard />
-
-      {/* Real-time viewers */}
-      {viewingCount ? (
-        <div className="text-xs text-charcoal flex items-center gap-2">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
-          <span>{viewingCount} people are viewing this right now</span>
-        </div>
-      ) : null}
 
       {/* Dynamic Options Selector (Size, Color, etc.) */}
       {product.options?.map((opt) => {
@@ -246,7 +213,9 @@ export function SingleProductInfo({
             </span>
             <button
               onClick={() => setQuantity(quantityToAdd + 1)}
-              disabled={quantityToAdd >= remaining || addToCartMutation.isPending}
+              disabled={
+                quantityToAdd >= remaining || addToCartMutation.isPending
+              }
               className="p-1 text-mute hover:text-ink transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               aria-label="Increase quantity"
             >
@@ -284,12 +253,10 @@ export function SingleProductInfo({
           </button>
 
           {/* Wishlist */}
-          <button
-            aria-label="Add to wishlist"
-            className="flex h-12 w-12 items-center justify-center rounded-pill border border-hairline-soft bg-canvas text-ink hover:bg-cloud transition-colors"
-          >
-            <Heart className="h-5 w-5" />
-          </button>
+          <WishlistButton
+            productId={product.id}
+            className="size-12 border-hairline-soft [&_svg]:size-5"
+          />
         </div>
 
         {errorMessage && (
@@ -298,13 +265,6 @@ export function SingleProductInfo({
           </p>
         )}
       </div>
-
-      {/* Accordions */}
-      {/* <ProductAccordions
-        product={product}
-        openAccordions={openAccordions}
-        toggleAccordion={toggleAccordion}
-      /> */}
     </div>
   );
 }

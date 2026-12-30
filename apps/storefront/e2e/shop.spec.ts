@@ -402,7 +402,9 @@ test.describe("stock on the product page", () => {
       await createCart({ variant: "XL / Fan Version", quantity: available }),
     );
     await page.goto("/bd/cart");
-    const quantity = page.getByText(String(available), { exact: true });
+    const quantity = page
+      .getByRole("main")
+      .getByText(String(available), { exact: true });
     await expect(quantity).toBeVisible();
     await quantity.locator("xpath=following-sibling::button").click();
     await expect(
@@ -430,4 +432,46 @@ test("Quick Add puts the shown price in the cart", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Added!" })).toBeVisible();
   await expect(cartButton(page)).toHaveText("1");
   await expect(page).toHaveURL(/\/bd\/shop\?q=tigers/);
+});
+
+test("the wishlist keeps saved products and can remove them (BRD 5.6)", async ({
+  page,
+}) => {
+  await openProduct(page);
+  await page.getByRole("button", { name: "Add to wishlist" }).first().click();
+  await page.goto("/bd/wishlist");
+  await expect(names(page)).toHaveText([/Bangladesh Tigers/]);
+  await page.getByRole("button", { name: "Remove from wishlist" }).click();
+  await expect(page.getByText("Your wishlist is empty")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Your wishlist is empty")).toBeVisible();
+});
+
+test("a product page is complete before JavaScript runs (SEO)", async ({
+  request,
+}) => {
+  const response = await request.get(`/bd/shop/${TIGERS}`);
+  const html = await response.text();
+  expect(html).toMatch(/<title>Bangladesh Tigers[^<]*EzCommerce<\/title>/);
+  expect(html).toMatch(/<h1[^>]*>Bangladesh Tigers/);
+  const missing = await request.get("/bd/shop/no-such-product");
+  expect(missing.status()).toBe(404);
+});
+
+test("a failed cart request doesn't claim the cart is empty (QF-04)", async ({
+  page,
+}) => {
+  await setCart(page, await createCart());
+  await page.route("**/bd/cart", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.goto("/bd/cart");
+  const retry = page.getByRole("main").getByRole("button", {
+    name: "Try again",
+  });
+  await expect(retry).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Your cart is empty")).toHaveCount(0);
+  await page.unroute("**/bd/cart");
+  await retry.click();
+  await expect(page.getByText("Variant: S / Fan Version")).toBeVisible();
 });

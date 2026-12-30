@@ -59,7 +59,9 @@ export default function VerifyPhonePage({ params }: PageProps) {
           router.push(`/${countryCode}/account`);
         }, 1500);
       } else {
-        setApiError(res.error || "Invalid verification code. Please try again.");
+        setApiError(
+          res.error || "Invalid verification code. Please try again.",
+        );
       }
     } catch (e) {
       setApiError(
@@ -92,7 +94,11 @@ export default function VerifyPhonePage({ params }: PageProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 font-sans">
+    <form
+      method="post"
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-5 font-sans"
+    >
       {/* Header Title */}
       <div className="space-y-1">
         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">

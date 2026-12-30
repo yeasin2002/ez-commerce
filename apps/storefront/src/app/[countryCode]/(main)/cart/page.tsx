@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useState } from "react";
+import { use, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -17,11 +17,11 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CartLoadError } from "@/feature/home/cart-load-error";
 import {
   useCart,
   useCartCurrency,
-  useUpdateLineItem,
-  useDeleteLineItem,
+  useCartQuantity,
   useApplyPromotion,
 } from "@lib/hooks/api/use-cart";
 import { convertToLocale } from "@lib/util/money";
@@ -35,9 +35,8 @@ interface PageProps {
 export default function CartPage({ params }: PageProps) {
   const { countryCode } = use(params);
 
-  const { data: cart, isLoading } = useCart();
-  const updateLineItem = useUpdateLineItem();
-  const deleteLineItem = useDeleteLineItem();
+  const { data: cart, isLoading, isError, refetch } = useCart();
+  const { setQuantity, removeItem, isPending, error } = useCartQuantity();
   const applyPromotion = useApplyPromotion();
 
   const [promoCodeInput, setPromoCodeInput] = useState("");
@@ -46,27 +45,12 @@ export default function CartPage({ params }: PageProps) {
   const items = cart?.items || [];
   const currencyCode = useCartCurrency();
 
-  const handleUpdateQty = (lineId: string, currentQty: number, delta: number) => {
-    const newQty = currentQty + delta;
-    if (newQty <= 0) {
-      deleteLineItem.mutate(lineId);
-    } else {
-      updateLineItem.mutate({ lineId, quantity: newQty });
-    }
-  };
-
-  const handleRemoveItem = (lineId: string) => {
-    deleteLineItem.mutate(lineId);
-  };
-
-  const handleApplyPromo = (e: React.FormEvent) => {
+  const handleApplyPromo = (e: FormEvent) => {
     e.preventDefault();
     if (!promoCodeInput.trim()) return;
     setPromoError(null);
     applyPromotion.mutate(promoCodeInput.trim(), {
-      onError: (err: any) => {
-        setPromoError(err?.message || "Failed to apply promotion code");
-      },
+      onError: (err) => setPromoError(err.message),
       onSuccess: () => {
         setPromoCodeInput("");
       },
@@ -96,18 +80,27 @@ export default function CartPage({ params }: PageProps) {
               Your Cart
             </h1>
             <p className="text-xs text-mute mt-1 font-sans">
-              {totalItemsCount} {totalItemsCount === 1 ? "item" : "items"} in your
-              cart.
+              {totalItemsCount} {totalItemsCount === 1 ? "item" : "items"} in
+              your cart.
             </p>
           </div>
 
           {isLoading ? (
             <div className="bg-canvas border border-hairline-soft rounded-xl p-12 text-center flex flex-col items-center justify-center gap-3">
               <Loader2 className="w-6 h-6 animate-spin text-mute" />
-              <p className="text-xs text-mute font-sans">Loading cart items...</p>
+              <p className="text-xs text-mute font-sans">
+                Loading cart items...
+              </p>
             </div>
+          ) : isError && !cart ? (
+            <CartLoadError onRetry={() => refetch()} />
           ) : items.length > 0 ? (
             <div className="space-y-4">
+              {error && (
+                <p role="alert" className="text-xs font-medium text-sale">
+                  {error}
+                </p>
+              )}
               {/* Product Listing Card/Table */}
               <div className="bg-canvas border border-hairline-soft rounded-xl overflow-hidden">
                 {/* Desktop Headers */}
@@ -126,8 +119,10 @@ export default function CartPage({ params }: PageProps) {
                       item.product?.thumbnail ||
                       "https://images.unsplash.com/photo-1541002442297-50348f9757e5?w=300&q=80";
                     const title = item.product_title || item.title || "Product";
-                    const variantTitle = item.variant_title || item.variant?.title;
-                    const itemTotal = item.total ?? item.unit_price * item.quantity;
+                    const variantTitle =
+                      item.variant_title || item.variant?.title;
+                    const itemTotal =
+                      item.total ?? item.unit_price * item.quantity;
 
                     return (
                       <div
@@ -154,9 +149,6 @@ export default function CartPage({ params }: PageProps) {
                                 Variant: {variantTitle}
                               </p>
                             )}
-                            <span className="inline-block text-[9px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase tracking-wider font-sans border border-emerald-100">
-                              In Stock
-                            </span>
                           </div>
                         </div>
 
@@ -172,8 +164,11 @@ export default function CartPage({ params }: PageProps) {
                           <div className="inline-flex items-center border border-hairline bg-canvas rounded-full h-8 overflow-hidden select-none">
                             <button
                               type="button"
-                              onClick={() => handleUpdateQty(item.id, item.quantity, -1)}
-                              disabled={updateLineItem.isPending || deleteLineItem.isPending}
+                              aria-label={`Decrease quantity of ${title}`}
+                              onClick={() =>
+                                setQuantity(item.id, item.quantity - 1)
+                              }
+                              disabled={isPending}
                               className="w-8 h-full flex items-center justify-center hover:bg-cloud/50 text-ink/75 transition-colors cursor-pointer text-xs font-bold border-0 bg-transparent"
                             >
                               <Minus className="h-3 w-3" />
@@ -183,8 +178,11 @@ export default function CartPage({ params }: PageProps) {
                             </span>
                             <button
                               type="button"
-                              onClick={() => handleUpdateQty(item.id, item.quantity, 1)}
-                              disabled={updateLineItem.isPending}
+                              aria-label={`Increase quantity of ${title}`}
+                              onClick={() =>
+                                setQuantity(item.id, item.quantity + 1)
+                              }
+                              disabled={isPending}
                               className="w-8 h-full flex items-center justify-center hover:bg-cloud/50 text-ink/75 transition-colors cursor-pointer text-xs font-bold border-0 bg-transparent"
                             >
                               <Plus className="h-3 w-3" />
@@ -193,8 +191,8 @@ export default function CartPage({ params }: PageProps) {
 
                           <button
                             type="button"
-                            onClick={() => handleRemoveItem(item.id)}
-                            disabled={deleteLineItem.isPending}
+                            onClick={() => removeItem(item.id)}
+                            disabled={isPending}
                             className="inline-flex items-center gap-1 text-[10px] font-semibold text-mute hover:text-sale transition-colors cursor-pointer font-sans border-0 bg-transparent"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -216,6 +214,7 @@ export default function CartPage({ params }: PageProps) {
 
               {/* Promo Code Box */}
               <form
+                method="post"
                 onSubmit={handleApplyPromo}
                 className="bg-canvas border border-hairline-soft rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
               >
@@ -231,7 +230,10 @@ export default function CartPage({ params }: PageProps) {
                       Enter it here to apply discount
                     </p>
                     {promoError && (
-                      <p className="text-[10px] text-sale font-medium mt-1 font-sans">
+                      <p
+                        role="alert"
+                        className="text-[10px] text-sale font-medium mt-1 font-sans"
+                      >
                         {promoError}
                       </p>
                     )}
@@ -243,12 +245,15 @@ export default function CartPage({ params }: PageProps) {
                     type="text"
                     value={promoCodeInput}
                     onChange={(e) => setPromoCodeInput(e.target.value)}
+                    aria-label="Promo code"
                     placeholder="Enter promo code"
                     className="flex-1 sm:w-48 h-10 rounded-full border border-border bg-cloud/10 px-4 text-xs placeholder:text-mute focus:outline-none focus:border-ink transition-colors font-sans"
                   />
                   <Button
                     type="submit"
-                    disabled={applyPromotion.isPending || !promoCodeInput.trim()}
+                    disabled={
+                      applyPromotion.isPending || !promoCodeInput.trim()
+                    }
                     className="rounded-full bg-ink hover:bg-charcoal text-canvas px-5 py-2 h-10 text-xs font-semibold uppercase tracking-wider border-none cursor-pointer font-sans flex items-center gap-1.5"
                   >
                     {applyPromotion.isPending ? (
@@ -342,7 +347,8 @@ export default function CartPage({ params }: PageProps) {
             <div className="py-4 space-y-3 border-b border-hairline-soft">
               <div className="flex items-center justify-between text-xs text-ink/80 font-sans">
                 <span>
-                  Subtotal ({totalItemsCount} {totalItemsCount === 1 ? "item" : "items"})
+                  Subtotal ({totalItemsCount}{" "}
+                  {totalItemsCount === 1 ? "item" : "items"})
                 </span>
                 <span className="font-semibold text-ink">
                   {formatCurrency(subtotal)}

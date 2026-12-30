@@ -30,15 +30,15 @@ import { getLocale } from "./locale-actions";
 // Checkout actions return errors instead of throwing, because Next.js hides the
 // message of a thrown server action error in production.
 export type CheckoutResult =
-  | { success: true; warning?: string }
-  | { success: false; error: string };
+  { success: true; warning?: string } | { success: false; error: string };
 
 // The API returns the cart's customer, but the SDK type leaves it out.
 type CartWithCustomer = HttpTypes.StoreCart & {
   customer?: { has_account?: boolean } | null;
 };
 
-const CART_MISSING = "Your cart is no longer available. Please reload the page.";
+const CART_MISSING =
+  "Your cart is no longer available. Please reload the page.";
 
 const failure = (error: unknown): { success: false; error: string } => {
   console.error("[Checkout]", error);
@@ -312,82 +312,32 @@ export async function selectPaymentProvider(
   return { success: true };
 }
 
-export async function applyPromotions(codes: string[]) {
+export async function applyPromotions(
+  codes: string[],
+): Promise<CheckoutResult> {
   const cartId = await getCartId();
+  if (!cartId) return { success: false, error: CART_MISSING };
 
-  if (!cartId) {
-    throw new Error("No existing cart found");
-  }
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
-
-  return sdk.store.cart
-    .update(cartId, { promo_codes: codes }, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts");
-      updateTag(cartCacheTag);
-
-      const fulfillmentCacheTag = await getCacheTag("fulfillment");
-      updateTag(fulfillmentCacheTag);
-    })
-    .catch(medusaError);
-}
-
-export async function applyGiftCard(code: string) {
-  //   const cartId = getCartId()
-  //   if (!cartId) return "No cartId cookie found"
-  //   try {
-  //     await updateCart(cartId, { gift_cards: [{ code }] }).then(() => {
-  //       revalidateTag("cart")
-  //     })
-  //   } catch (error: any) {
-  //     throw error
-  //   }
-}
-
-export async function removeDiscount(code: string) {
-  // const cartId = getCartId()
-  // if (!cartId) return "No cartId cookie found"
-  // try {
-  //   await deleteDiscount(cartId, code)
-  //   revalidateTag("cart")
-  // } catch (error: any) {
-  //   throw error
-  // }
-}
-
-export async function removeGiftCard(
-  codeToRemove: string,
-  giftCards: any[],
-  // giftCards: GiftCard[]
-) {
-  //   const cartId = getCartId()
-  //   if (!cartId) return "No cartId cookie found"
-  //   try {
-  //     await updateCart(cartId, {
-  //       gift_cards: [...giftCards]
-  //         .filter((gc) => gc.code !== codeToRemove)
-  //         .map((gc) => ({ code: gc.code })),
-  //     }).then(() => {
-  //       revalidateTag("cart")
-  //     })
-  //   } catch (error: any) {
-  //     throw error
-  //   }
-}
-
-export async function submitPromotionForm(
-  currentState: unknown,
-  formData: FormData,
-) {
-  const code = formData.get("code") as string;
   try {
-    await applyPromotions([code]);
-  } catch (e: any) {
-    return e.message;
+    await sdk.store.cart.update(
+      cartId,
+      { promo_codes: codes },
+      {},
+      { ...(await getAuthHeaders()) },
+    );
+  } catch (error) {
+    if (error instanceof FetchError && error.status === 400) {
+      return {
+        success: false,
+        error: "This promo code is invalid or has expired.",
+      };
+    }
+    return failure(error);
   }
+
+  updateTag(await getCacheTag("carts"));
+  updateTag(await getCacheTag("fulfillment"));
+  return { success: true };
 }
 
 async function saveDefaultAddress(form: AddressForm) {
@@ -496,17 +446,18 @@ export async function continueAsGuest(): Promise<CheckoutResult> {
 // Names the items that no longer have enough stock.
 async function describeStockProblem(cart: HttpTypes.StoreCart) {
   const items = cart.items ?? [];
-  const { products } = await sdk.client.fetch<HttpTypes.StoreProductListResponse>(
-    "/store/products",
-    {
-      query: {
-        id: items.map((item) => item.product_id),
-        limit: items.length,
-        fields: "id,*variants,+variants.inventory_quantity",
+  const { products } =
+    await sdk.client.fetch<HttpTypes.StoreProductListResponse>(
+      "/store/products",
+      {
+        query: {
+          id: items.map((item) => item.product_id),
+          limit: items.length,
+          fields: "id,*variants,+variants.inventory_quantity",
+        },
+        cache: "no-store",
       },
-      cache: "no-store",
-    },
-  );
+    );
   const variants = products.flatMap((product) => product.variants ?? []);
 
   const problems = items.flatMap((item) => {
@@ -578,7 +529,11 @@ export async function placeOrder(
     }
     orderId = result.order.id;
   } catch (error) {
-    if (cart && error instanceof FetchError && /inventory|stock/i.test(error.message)) {
+    if (
+      cart &&
+      error instanceof FetchError &&
+      /inventory|stock/i.test(error.message)
+    ) {
       const problem = await describeStockProblem(cart).catch(() => null);
       if (problem) return { success: false, error: problem };
     }

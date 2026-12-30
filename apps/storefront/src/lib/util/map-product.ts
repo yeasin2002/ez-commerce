@@ -34,6 +34,5 @@ export function mapStoreProductToProduct(
       (product.metadata?.soldCount as number) ||
       0,
     variantId: getQuickAddVariant(product)?.id,
-    rawProduct: product,
   };
 }

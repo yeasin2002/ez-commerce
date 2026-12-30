@@ -13,6 +13,7 @@ import {
   requestPasswordReset,
   resetPasswordWithToken,
 } from "@/lib/data/customer";
+import { newPasswordSchema } from "@lib/util/password";
 
 // Schema for requesting reset token
 const requestResetSchema = z.object({
@@ -25,9 +26,7 @@ const requestResetSchema = z.object({
 // Schema for resetting password with token
 const resetPasswordSchema = z.object({
   token: z.string().min(1, "Reset token is required"),
-  newPassword: z
-    .string()
-    .min(6, "New password must be at least 6 characters long"),
+  newPassword: newPasswordSchema,
 });
 
 type RequestResetFormData = z.infer<typeof requestResetSchema>;
@@ -144,15 +143,12 @@ export default function ForgotPasswordPage({ params }: PageProps) {
           <CheckCircle className="h-7 w-7" />
         </div>
         <h2 className="font-display text-3xl uppercase tracking-tight text-foreground">
-          Reset Token Generated!
+          Reset Requested
         </h2>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          We&apos;ve initiated a password reset for{" "}
-          <strong className="text-foreground">{submittedEmail}</strong>.
-          <br />
-          <span className="text-[11px] text-muted-foreground">
-            (Check your email or backend terminal for your reset token)
-          </span>
+          If an account exists for{" "}
+          <strong className="text-foreground">{submittedEmail}</strong>, you can
+          now set a new password with your reset token.
         </p>
         <div className="pt-4 flex flex-col gap-2">
           <Button
@@ -192,6 +188,7 @@ export default function ForgotPasswordPage({ params }: PageProps) {
 
       {viewMode === "request" ? (
         <form
+          method="post"
           onSubmit={handleRequestSubmit(onRequestSubmit)}
           className="space-y-4"
         >
@@ -247,6 +244,7 @@ export default function ForgotPasswordPage({ params }: PageProps) {
         </form>
       ) : (
         <form
+          method="post"
           onSubmit={handleResetSubmit(onResetSubmit)}
           className="space-y-4"
         >
@@ -263,7 +261,7 @@ export default function ForgotPasswordPage({ params }: PageProps) {
           {/* New Password field */}
           <AuthInput
             type="password"
-            placeholder="New password (min 6 characters)"
+            placeholder="New password (min 8 characters)"
             icon={<Lock className="h-3.5 w-3.5" />}
             error={resetErrors.newPassword}
             disabled={isResetSubmitting}

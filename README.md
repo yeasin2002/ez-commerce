@@ -17,12 +17,12 @@ EZ Commerce follows a strict editorial identity:
 ## ⚡ Tech Stack
 
 | Layer | Technologies |
-|---|---|![alt text](image.png)
+|---|---|
 | **Monorepo** | Turborepo v2, pnpm v11 Workspaces |
-| **Storefront App** | Next.js 16 (App Router), React 19 (React Compiler enabled), Tailwind CSS v4, Lucide & Tabler Icons, Radix UI |
+| **Storefront App** | Next.js 16 (App Router), React 19, Tailwind CSS v4, Lucide & Tabler Icons, Radix UI |
 | **Headless Backend** | Medusa v2 (2.17.x), Medusa Dashboard, Medusa Admin SDK |
 | **Database** | PostgreSQL v15+ |
-| **Integrations** | Stripe Payments, Cash on Delivery (COD) |
+| **Integrations** | Cash on Delivery (COD), Stripe planned |
 
 ---
 
@@ -59,10 +59,10 @@ ez-commerce/
 ## ✨ Features
 
 ### Customer Experience
-- **Regional Routing**: Automatic country code prefix routing (e.g., `/us/shop`, `/bn/shop`) backed by custom middleware region detection.
+- **Regional Routing**: Automatic country code prefix routing (e.g., `/us/shop`, `/bd/shop`) backed by custom middleware region detection.
 - **Product Discovery**: Clean homepage layout featuring hero banners, grid carousels, category collections, global search, filtering, and sorting.
 - **Shopping Cart**: Fully functional cart management with support for promo/coupon discount codes.
-- **Multi-Step Checkout**: Guest or registered user checkout flows, integrating Cash on Delivery and Stripe Payments.
+- **Multi-Step Checkout**: Guest or registered user checkout flows, with Cash on Delivery (Stripe is planned).
 - **Customer Accounts**: Secure customer authentication, order history, package tracking, addresses, and wishlists.
 
 ### Merchant & Admin Panel
@@ -98,8 +98,8 @@ cp apps/backend/.env.template apps/backend/.env
 
 Configure `apps/backend/.env` with your PostgreSQL database URL and session secrets:
 ```env
-DATABASE_URL=postgres://postgres@127.0.0.1:5432/medusa-backend
-STORE_CORS=http://localhost:3000,http://localhost:3002
+DATABASE_URL=postgres://postgres@127.0.0.1:5433/medusa-backend
+STORE_CORS=http://localhost:8000
 ADMIN_CORS=http://localhost:9000,http://localhost:7001
 AUTH_CORS=http://localhost:9000,http://localhost:7001
 JWT_SECRET=supersecretjwtsecret
@@ -147,7 +147,7 @@ Edit `apps/storefront/.env.local` to inject the publishable key and the backend 
 ```env
 NEXT_PUBLIC_MEDUSA_BACKEND_URL=http://localhost:9000
 NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_your_publishable_key_here
-NEXT_PUBLIC_DEFAULT_REGION=us
+NEXT_PUBLIC_DEFAULT_REGION=bd
 ```
 
 ---
@@ -159,7 +159,7 @@ You can spin up both the Next.js Storefront and the Medusa Backend concurrently 
 pnpm dev
 ```
 
-- **Next.js Storefront**: Running at `http://localhost:3002`
+- **Next.js Storefront**: Running at `http://localhost:8000`
 - **Medusa Backend Server**: Running at `http://localhost:9000` (Admin panel at `/app`)
 
 ---
@@ -173,7 +173,7 @@ Run these scripts from the monorepo root:
 | `pnpm dev` | Starts all applications (storefront and backend) concurrently |
 | `pnpm build` | Builds all packages and apps for production |
 | `pnpm lint` | Runs ESLint analysis across the workspace |
-| `pnpm test` | Runs the workspace test suites via Jest |
+| `pnpm test` | Runs the backend tests (browser tests: `pnpm test:e2e` in `apps/storefront`) |
 | `pnpm backend:dev` | Runs only the Medusa backend server |
 | `pnpm storefront:dev` | Runs only the Next.js storefront client |
 | `pnpm backend:seed` | Re-seeds initial dataset into backend |

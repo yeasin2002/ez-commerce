@@ -1,15 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { HttpTypes } from "@medusajs/types";
 import { productsApi } from "@lib/api/products";
 import { useRegion } from "./use-regions";
-import { useCollectionByHandle } from "./use-collections";
 
 export const PRODUCT_KEYS = {
   all: () => ["products"] as const,
   lists: () => ["products", "list"] as const,
   list: (queryParams: Record<string, unknown>) =>
     ["products", "list", queryParams] as const,
-  collection: (collectionHandle: string, queryParams: Record<string, unknown>) =>
-    ["products", "collection", collectionHandle, queryParams] as const,
   detail: (id: string, queryParams?: Record<string, unknown>) =>
     ["products", "detail", id, queryParams] as const,
 };
@@ -24,7 +22,12 @@ export const useProducts = (
   const { q, categoryId, collectionId } = filters;
 
   const query = useQuery({
-    queryKey: PRODUCT_KEYS.list({ q, categoryId, collectionId, regionId: region?.id }),
+    queryKey: PRODUCT_KEYS.list({
+      q,
+      categoryId,
+      collectionId,
+      regionId: region?.id,
+    }),
     queryFn: () =>
       productsApi.listAll({
         region_id: region!.id,
@@ -38,52 +41,29 @@ export const useProducts = (
   return { ...query, isError: query.isError || isRegionError };
 };
 
-export const useCollectionProducts = (
-  countryCode: string,
-  collectionHandle?: string,
-  limit: number = 8,
-) => {
-  const { region } = useRegion(countryCode);
-  const { data: collection, isLoading: isCollectionLoading } =
-    useCollectionByHandle(collectionHandle || "");
-
-  const query = useQuery({
-    queryKey: PRODUCT_KEYS.collection(collectionHandle || "", {
-      countryCode,
-      regionId: region?.id,
-      collectionId: collection?.id,
-      limit,
-    }),
-    queryFn: async () => {
-      if (!collection?.id) {
-        return { products: [], count: 0 };
-      }
-      return productsApi.list({
-        collection_id: [collection.id],
-        limit,
-        ...(region?.id ? { region_id: region.id } : {}),
-      });
-    },
-    enabled: !!region && !!collection?.id && !!collectionHandle,
-  });
-
-  return {
-    ...query,
-    isLoading: isCollectionLoading || (!!collectionHandle && query.isLoading),
-    collection,
-  };
-};
-
-export const useProduct = (id: string, countryCode?: string) => {
+/** Products by ID, e.g. for the wishlist. */
+export const useProductsByIds = (countryCode: string, ids: string[]) => {
   const { region } = useRegion(countryCode);
 
   return useQuery({
-    queryKey: PRODUCT_KEYS.detail(id, { countryCode, regionId: region?.id }),
-    queryFn: () =>
-      productsApi.retrieve(
-        id,
-        region?.id ? { region_id: region.id } : undefined,
-      ),
-    enabled: !!id && !!region,
+    queryKey: PRODUCT_KEYS.list({ ids, regionId: region?.id }),
+    queryFn: () => productsApi.listAll({ id: ids, region_id: region!.id }),
+    enabled: ids.length > 0 && !!region,
+    placeholderData: keepPreviousData,
   });
+};
+
+/** Starts with the server-rendered product and refreshes its price and stock. */
+export const useLiveProduct = (
+  initialProduct: HttpTypes.StoreProduct,
+  regionId?: string,
+) => {
+  const { data } = useQuery({
+    queryKey: PRODUCT_KEYS.detail(initialProduct.id, { regionId }),
+    queryFn: () =>
+      productsApi.retrieve(initialProduct.id, { region_id: regionId }),
+    initialData: initialProduct,
+    staleTime: 0,
+  });
+  return data;
 };

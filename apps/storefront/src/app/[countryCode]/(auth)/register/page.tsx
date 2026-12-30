@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { useForm } from "react-hook-form";
+import { newPasswordSchema } from "@lib/util/password";
 import * as z from "zod";
 
 // Form Validation Schema using Zod
@@ -28,7 +29,7 @@ const registerSchema = z.object({
     .min(1, "Email is required")
     .email("Please enter a valid email address"),
   phone: z.string().min(1, "Phone number is required"),
-  password: z.string().min(6, "Password must be at least 6 characters long"),
+  password: newPasswordSchema,
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -80,7 +81,9 @@ export default function RegisterPage({ params }: PageProps) {
         setIsSubmitted(true);
         reset();
         setTimeout(() => {
-          router.push(`/${countryCode}/verify-email?email=${encodeURIComponent(data.email)}`);
+          router.push(
+            `/${countryCode}/verify-email?email=${encodeURIComponent(data.email)}`,
+          );
         }, 2000);
       } else {
         setIsSubmitted(true);
@@ -122,7 +125,11 @@ export default function RegisterPage({ params }: PageProps) {
 
   return (
     <div>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 font-sans">
+      <form
+        method="post"
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-5 font-sans"
+      >
         {/* Header Title */}
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
@@ -180,7 +187,7 @@ export default function RegisterPage({ params }: PageProps) {
           {/* Password field */}
           <AuthInput
             type="password"
-            placeholder="Password (min 6 characters)"
+            placeholder="Password (min 8 characters)"
             icon={<Lock className="h-3.5 w-3.5" />}
             error={errors.password}
             disabled={isSubmitting}

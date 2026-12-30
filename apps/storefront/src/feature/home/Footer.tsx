@@ -40,11 +40,7 @@ export function Footer() {
               height={200}
               src={BRANDING.logo}
               alt={BRANDING.title}
-              priority
             />
-            {/* <span className="font-display text-3xl tracking-wider">
-              FOOTY<span className="text-mute">STYLE</span>HUB
-            </span> */}
             <p className="mt-4 max-w-xs text-sm text-mute">
               {BRANDING.description}
             </p>

@@ -60,9 +60,13 @@ export default function LoginForm({
       if (res && res.state === "error") {
         setApiError(res.error || "Invalid email or password");
       } else if (res && res.state === "verification_required") {
-        setApiError("Email verification is required. Redirecting to verification...");
+        setApiError(
+          "Email verification is required. Redirecting to verification...",
+        );
         setTimeout(() => {
-          router.push(`/${countryCode}/verify-email?email=${encodeURIComponent(data.email)}`);
+          router.push(
+            `/${countryCode}/verify-email?email=${encodeURIComponent(data.email)}`,
+          );
         }, 1500);
       } else {
         setIsSubmitted(true);
@@ -96,7 +100,11 @@ export default function LoginForm({
 
   return (
     <div>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form
+        method="post"
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-5"
+      >
         {/* Header Title */}
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">

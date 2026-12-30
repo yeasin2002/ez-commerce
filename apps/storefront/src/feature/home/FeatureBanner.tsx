@@ -1,23 +1,20 @@
-"use client";
-
 import { ArrowRight } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 
-export function FeatureBanner() {
-  const params = useParams();
-  const countryCode = (params?.countryCode as string) || "bd";
-
+export function FeatureBanner({ countryCode }: { countryCode: string }) {
   return (
     <section className="py-16">
       <div className="container-page grid gap-6 md:grid-cols-[1fr_1.3fr]">
-        <div
-          className="relative aspect-[4/5] md:aspect-auto overflow-hidden rounded-none bg-cover bg-center"
-          style={{
-            backgroundImage:
-              "linear-gradient(180deg, rgba(0,0,0,0.1), rgba(0,0,0,0.65)), url('https://images.unsplash.com/photo-1543326727-cf6c39e8f84c?w=1200&q=80&auto=format&fit=crop')",
-          }}
-        >
+        <div className="relative aspect-[4/5] overflow-hidden md:aspect-auto">
+          <Image
+            src="https://images.unsplash.com/photo-1543326727-cf6c39e8f84c?w=1200&q=80&auto=format&fit=crop"
+            alt=""
+            fill
+            sizes="(max-width: 768px) 100vw, 45vw"
+            className="object-cover"
+          />
+          <div className="absolute inset-0 bg-linear-to-b from-black/10 to-black/65" />
           <div className="absolute inset-0 flex flex-col justify-end p-8 text-canvas">
             <span className="text-xs uppercase tracking-[0.3em] text-canvas/70">
               Limited Edition

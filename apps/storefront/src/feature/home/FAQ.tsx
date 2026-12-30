@@ -1,5 +1,7 @@
+"use client";
+
+import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
-import { Plus, Minus } from "lucide-react";
 
 const FAQS = [
   {
@@ -11,20 +13,16 @@ const FAQS = [
     a: "Inside Dhaka: 24–48 hours, or the same day for orders placed before 1:00 PM. Elsewhere in Bangladesh: 2–4 days.",
   },
   {
-    q: "Can I add custom name and number printing?",
-    a: "Absolutely. Add player printing at checkout for $12. Custom names are non-refundable.",
-  },
-  {
     q: "How do I find my size?",
-    a: "Every product page has a full size chart with chest and length measurements. Kits fit true to size; go up one for a looser fit.",
+    a: "Kits fit true to size; go up one for a looser fit. Not sure? Message our team before you order.",
   },
   {
     q: "What's your return policy?",
-    a: "30 days for unworn, unwashed kits without custom printing.",
+    a: "30 days for unworn, unwashed kits with their tags on.",
   },
   {
     q: "Do you restock sold-out kits?",
-    a: "Popular kits restock every 2–3 weeks. Add to wishlist to get notified the moment they're back.",
+    a: "Popular kits restock every 2–3 weeks. Save them to your wishlist to find them again quickly.",
   },
 ];
 

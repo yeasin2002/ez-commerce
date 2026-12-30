@@ -7,6 +7,7 @@ import { getCacheOptions } from "./cookies";
 export const listRegions = async () => {
   const next = {
     ...(await getCacheOptions("regions")),
+    revalidate: 3600,
   };
 
   return await sdk.client

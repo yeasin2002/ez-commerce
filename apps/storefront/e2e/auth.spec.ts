@@ -62,7 +62,7 @@ test("the register form rejects bad input and a used email (auth)", async ({
     "Last name is required",
     "Email is required",
     "Phone number is required",
-    "Password must be at least 6 characters long",
+    "Password must be at least 8 characters long",
   ]) {
     await expect(page.getByText(message)).toBeVisible();
   }

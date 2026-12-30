@@ -1,18 +1,16 @@
-"use client";
-
 import notFound from "@/assets/not-found--image.webp";
-import { useCategories } from "@lib/hooks/api/use-categories";
+import { HttpTypes } from "@medusajs/types";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 
-export function CategoryStrip() {
-  const params = useParams();
-  const countryCode = (params?.countryCode as string) || "bd";
-
-  const { data: categories = [], isLoading } = useCategories();
-
-  if (!isLoading && categories.length === 0) return null;
+export function CategoryStrip({
+  countryCode,
+  categories,
+}: {
+  countryCode: string;
+  categories: HttpTypes.StoreProductCategory[];
+}) {
+  if (categories.length === 0) return null;
 
   return (
     <section className="border-b border-hairline-soft py-16">
@@ -35,13 +33,6 @@ export function CategoryStrip() {
         </div>
 
         <div className="grid grid-cols-3 gap-4 md:grid-cols-5 md:gap-6">
-          {isLoading &&
-            [1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="aspect-square animate-pulse rounded-pill bg-cloud"
-              />
-            ))}
           {categories.map((c) => (
             <Link
               key={c.id}
@@ -50,7 +41,9 @@ export function CategoryStrip() {
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-pill bg-cloud ring-1 ring-hairline-soft">
                 <Image
-                  src={c.products?.find((p) => p.thumbnail)?.thumbnail || notFound}
+                  src={
+                    c.products?.find((p) => p.thumbnail)?.thumbnail || notFound
+                  }
                   alt={c.name}
                   fill
                   sizes="(max-width: 768px) 33vw, 20vw"

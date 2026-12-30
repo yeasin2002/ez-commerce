@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Maximize2 } from "lucide-react";
 
 export function ProductGallery({
   images,
@@ -22,6 +21,8 @@ export function ProductGallery({
         {images.map((img, idx) => (
           <button
             key={idx}
+            type="button"
+            aria-label={`Show image ${idx + 1}`}
             onClick={() => setActiveIdx(idx)}
             className={`relative aspect-[3/4] w-16 flex-shrink-0 overflow-hidden bg-cloud transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:w-20 ${
               activeIdx === idx
@@ -31,7 +32,7 @@ export function ProductGallery({
           >
             <Image
               src={img}
-              alt={`${name} thumbnail ${idx + 1}`}
+              alt=""
               fill
               sizes="(max-width: 768px) 80px, 100px"
               className="object-cover"
@@ -52,14 +53,6 @@ export function ProductGallery({
             className="object-cover transition-all duration-300"
           />
         ) : null}
-
-        {/* Expand zoom icon */}
-        <button
-          aria-label="Expand image"
-          className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-pill bg-canvas/80 text-ink shadow-sm backdrop-blur transition-colors hover:bg-canvas"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </button>
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ const regionMapCache = {
   regionMapUpdated: Date.now(),
 };
 
-async function getRegionMap(cacheId: string) {
+async function getRegionMap() {
   const { regionMap, regionMapUpdated } = regionMapCache;
 
   if (!BACKEND_URL) {
@@ -110,7 +110,20 @@ export async function proxy(request: NextRequest) {
   const cacheIdCookie = request.cookies.get("_medusa_cache_id");
   const cacheId = cacheIdCookie?.value || crypto.randomUUID();
 
-  const regionMap = await getRegionMap(cacheId);
+  let regionMap: Map<string, HttpTypes.StoreRegion>;
+  try {
+    regionMap = await getRegionMap();
+  } catch (error) {
+    console.error("[Proxy] Loading the regions failed", error);
+    regionMap = regionMapCache.regionMap;
+    // Without any known country, a URL that has one is taken at its word
+    if (
+      regionMap.size === 0 &&
+      /^\/[a-z]{2}(\/|$)/i.test(request.nextUrl.pathname)
+    ) {
+      return NextResponse.next();
+    }
+  }
   const countryCode = await getCountryCode(request, regionMap);
 
   // if the country code is available, use it, otherwise use the default region

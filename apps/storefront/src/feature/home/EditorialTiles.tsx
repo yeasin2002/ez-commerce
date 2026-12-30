@@ -1,8 +1,5 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 
 const TILES = [
   {
@@ -28,10 +25,7 @@ const TILES = [
   },
 ];
 
-export function EditorialTiles() {
-  const params = useParams();
-  const countryCode = (params?.countryCode as string) || "bd";
-
+export function EditorialTiles({ countryCode }: { countryCode: string }) {
   return (
     <section className="py-8">
       <div className="container-page grid gap-4 md:grid-cols-3 md:gap-6">

@@ -284,7 +284,7 @@ export const header = (page: Page) => page.getByRole("banner");
 
 /** The cart button has no accessible name, only the item count as its text. */
 export const cartButton = (page: Page) =>
-  header(page).locator('button[aria-haspopup="dialog"]:not([aria-label])');
+  header(page).getByRole("button", { name: /^Shopping cart/ });
 
 /** The amount next to a label in a totals box. */
 export const amount = (page: Page, label: string | RegExp) =>

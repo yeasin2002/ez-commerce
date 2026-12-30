@@ -2,7 +2,6 @@ const ITEMS = [
   "Cash on Delivery",
   "30-Day Returns",
   "Official Licensed Kits",
-  "Player Name & Number Printing",
   "Delivery Across Bangladesh",
   "Secure Checkout",
 ];

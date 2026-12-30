@@ -8,13 +8,15 @@ checkEnvVariables();
 const S3_HOSTNAME = process.env.MEDUSA_CLOUD_S3_HOSTNAME;
 const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME;
 
+const isLocalBackend = (
+  process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ?? "http://localhost:9000"
+).startsWith("http://localhost");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
-    unoptimized: true,
+    // Next.js blocks private addresses. Local uploads are served by MinIO.
+    dangerouslyAllowLocalIP: isLocalBackend,
     remotePatterns: [
       {
         protocol: "http",

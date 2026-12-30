@@ -23,29 +23,28 @@ It operates seamlessly as both a **responsive web application** and a **native m
 ## Core Customer Features
 
 - **Storefront & Discovery**:
-  - Dynamic homepage with hero banners, category strip, featured banners, product grids, editorial tiles, value props, testimonials, Instagram grid, and newsletter.
+  - Dynamic homepage with hero banners, category strip, featured banners, product grids, editorial tiles, value props, Instagram grid, and newsletter.
   - Product Listing Page (PLP) with multi-criteria filtering (category, price, size, color, brand), sorting, and search refinement.
-  - Product Detail Page (PDP) with interactive image galleries, variant selection, accordion specs, stock indicators, related products, and recently viewed tracking.
+  - Product Detail Page (PDP) with interactive image galleries, variant selection, accordion specs, stock indicators, and related products.
 - **Cart & Wishlist**:
   - Slide-over cart sheet and dedicated cart page (`/cart`).
-  - Real-time line item updates, promo/discount codes, and free shipping progress tracker.
-  - Wishlist management (`/wishlist`).
+  - Real-time line item updates and promo codes.
+  - Wishlist (`/wishlist`), saved in the browser (`use-wishlist.ts`).
 - **Checkout & Payments**:
   - Multi-step checkout flow (`/checkout`) supporting both guest and registered shoppers.
   - Region-aware shipping rates and tax calculations via Medusa backend.
-  - Support for Cash on Delivery (COD) and Stripe credit/debit card payments.
+  - Cash on Delivery (COD). Stripe is planned.
 - **Customer Account Portal**:
   - Full account center (`/account`) with dedicated subpages:
     - Overview (`/account`)
-    - Order History & Order Details (`/account/orders`, `/account/orders/details`)
+    - Order History & Order Details (`/account/orders`, `/account/orders/details/[id]`)
     - Saved Addresses (`/account/addresses`)
-    - Profile Information & Avatar Upload (`/account/profile`)
+    - Profile Information (`/account/profile`)
     - Security & Password Management (`/account/security`)
-    - Notification Preferences (`/account/notifications`)
 - **Authentication**:
-  - Dedicated auth route group (`(auth)`) supporting Login, Register, Forgot Password, OTP Verification, Email Verification, Phone Verification, and Social Auth buttons.
+  - Dedicated auth route group (`(auth)`) supporting Login, Register, Forgot Password, Email Verification, Phone Verification, and Social Auth buttons.
 - **Multi-Region & Localization**:
-  - URL-prefixed country routing (e.g. `/[countryCode]/shop`, default `gb` or `bn`).
+  - URL-prefixed country routing (e.g. `/[countryCode]/shop`, default `bd`).
   - Region detection via URL segment, edge headers (Cloudflare `cf.country`, Vercel `x-vercel-ip-country`), and cookies.
 - **Mobile-First & Native Experience**:
   - Native mobile app integration via **Capacitor 7**.
@@ -66,7 +65,7 @@ It operates seamlessly as both a **responsive web application** and a **native m
 apps/storefront/
 ├── capacitor.config.ts        # Capacitor 7 mobile app configuration
 ├── check-env-variables.ts     # Startup environment variable validation
-├── next.config.ts             # Next.js 16 configuration (compiler, images, remote patterns)
+├── next.config.ts             # Next.js 16 configuration (images, remote patterns)
 ├── package.json
 ├── docs/                      # Technical guides (API, Auth, Mobile, Medusa setup)
 └── src/
@@ -74,20 +73,21 @@ apps/storefront/
     │   ├── globals.css        # Tailwind v4 theme, design tokens, safe area utilities
     │   ├── layout.tsx         # Root layout with fonts, RootWrapper, metadata, viewport
     │   └── [countryCode]/     # Region-scoped dynamic route segment
-    │       ├── page.tsx       # Storefront homepage
+    │       ├── layout.tsx     # Loads the regions once for every page
     │       ├── (auth)/        # Authentication route group
     │       │   ├── layout.tsx
     │       │   ├── login/
     │       │   ├── register/
     │       │   ├── forgot-password/
-    │       │   ├── otp/
     │       │   ├── verify-email/
     │       │   └── verify-phone/
     │       ├── (checkout)/    # Checkout flow route group
     │       │   ├── layout.tsx
     │       │   └── checkout/
-    │       └── (main)/        # Standard browsing route group
-    │           ├── account/   # Customer portal (addresses, orders, profile, security, notifications)
+    │       └── (main)/        # Pages with the shared header and footer (`layout.tsx`)
+    │           ├── page.tsx   # Homepage
+    │           ├── order/     # Order confirmation
+    │           ├── account/   # Customer portal (addresses, orders, profile, security)
     │           ├── cart/      # Dedicated cart page
     │           ├── shop/      # PLP (`page.tsx`) & PDP (`[id]/page.tsx`)
     │           ├── wishlist/  # Wishlist page
@@ -102,15 +102,14 @@ apps/storefront/
     ├── config/                # App-level constants & metadata
     │   ├── branding.tsx       # Brand name, logo, slogan, social contact links
     │   └── index.ts
-    ├── data/                  # Static mock/seed data (used for prototypes & fallback displays)
     ├── feature/               # Page-specific feature sections:
     │   ├── account/           # Account sidebar, profile avatar upload
     │   ├── auth/              # Social auth buttons & auth forms
     │   ├── home/              # Hero, Header, Footer, CategoryStrip, ProductGrid, ProductCard,
-    │   │                      # FeatureBanner, EditorialTiles, ValueProps, Testimonials, FAQ,
+    │   │                      # FeatureBanner, EditorialTiles, ValueProps, FAQ,
     │   │                      # Marquee, Newsletter, show-carts
     │   └── shop/              # ProductGallery, ProductInfo, ShopGrid, ShopSidebar, ShopToolbar,
-    │                          # ShopContent, RelatedProducts, RecentlyViewed, product-accordions
+    │                          # ShopContent, RelatedProducts, product-accordions
     ├── lib/
     │   ├── api/               # API client wrapper modules (Medusa SDK / custom endpoints)
     │   │   ├── products.ts
@@ -118,20 +117,17 @@ apps/storefront/
     │   │   └── regions.ts
     │   ├── capacitor/         # Capacitor native utilities (haptics, back button, status bar, splash)
     │   ├── config.ts          # Medusa JS SDK client singleton initialization
-    │   ├── constants.tsx      # App-wide constants
-    │   ├── context/           # React contexts (e.g. modal-context)
     │   ├── data/              # Server Actions for Medusa API calls ("use server")
     │   │   ├── cart.ts, customer.ts, products.ts, orders.ts, regions.ts,
     │   │   ├── collections.ts, categories.ts, fulfillment.ts, payment.ts,
-    │   │   ├── locales.ts, locale-actions.ts, cookies.ts, onboarding.ts, variants.ts
+    │   │   ├── locales.ts, locale-actions.ts, cookies.ts, variants.ts
     │   ├── font.ts            # Google fonts configuration (Instrument Sans, Bebas Neue)
-    │   ├── hooks/             # Custom React hooks (use-in-view, use-toggle-state)
+    │   ├── hooks/             # Custom React hooks (use-wishlist)
     │   │   └── api/           # TanStack Query API hooks (use-cart, use-products, use-categories, use-regions)
     │   ├── util/              # Pure utility functions (money, get-product-price, sort-products, etc.)
     │   └── utils.ts           # cn() helper (clsx + tailwind-merge)
-    ├── modules/               # Self-contained modules (common icons, refinement-list)
-    ├── proxy.ts               # Next.js middleware proxy (region detection, auth guard, caching)
-    └── types/                 # Shared TypeScript interfaces (global.ts, icon.ts)
+    ├── modules/               # Self-contained modules (refinement-list)
+    └── proxy.ts               # Next.js middleware proxy (region detection, auth guard, caching)
 ```
 
 ## Key Architectural Conventions
@@ -141,6 +137,7 @@ apps/storefront/
    - Resolves country code from path, edge geo headers, or fallback (`NEXT_PUBLIC_DEFAULT_REGION`).
    - Handles route guards: redirects unauthenticated users accessing `/account` to `/[countryCode]/login`, and redirects logged-in users away from auth pages to `/[countryCode]/account`.
 3. **Data Fetching Paradigm**:
+   - Load what a page shows first on the server and pass it down as props (see the homepage and `shop/[id]/page.tsx`). Prices and stock are cached for 60 seconds; `useLiveProduct` refreshes them in the browser on the product page.
    - **Server Components & Server Actions (`src/lib/data/`)**: Always marked `"use server"`. Used for SSR data fetching, cart modifications, customer mutations, and order creation.
    - **Client-side TanStack Query (`src/lib/api/` + `src/lib/hooks/api/`)**: Used for rich client interactivity, dynamic filtering, category queries, and instant updates.
    - **Medusa SDK singleton (`src/lib/config.ts`)**: Always use the shared `sdk` instance for Medusa API requests. Never make raw `fetch` calls to `/store/*`.
@@ -156,7 +153,7 @@ apps/storefront/
 
 ## Core Technologies
 - **Framework**: Next.js 16.2.x (App Router)
-- **React**: React 19.2.x + React Compiler (`babel-plugin-react-compiler`)
+- **React**: React 19.2.x
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss`, `tw-animate-css`)
 - **Icons**: Lucide React (`lucide-react`) + Tabler Icons (`@tabler/icons-react`)
@@ -186,7 +183,7 @@ apps/storefront/
 |---|---|---|---|
 | `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | **Yes** | Publishable API key from Medusa Admin | — |
 | `NEXT_PUBLIC_MEDUSA_BACKEND_URL` | **Yes** | Medusa v2 backend server URL | `http://localhost:9000` |
-| `NEXT_PUBLIC_DEFAULT_REGION` | No | Default fallback country code | `gb` (or `bn`) |
+| `NEXT_PUBLIC_DEFAULT_REGION` | No | Default fallback country code | `bd` |
 | `NEXT_PUBLIC_BASE_URL` | No | Base storefront URL for absolute links | `http://localhost:8000` |
 | `NEXT_PUBLIC_STRIPE_KEY` | No | Stripe publishable key for card payments | — |
 | `CAPACITOR_SERVER_URL` | No | Override server URL for Capacitor livereload | `http://localhost:8000` |
@@ -207,6 +204,9 @@ pnpm start
 
 # Run ESLint & code checks
 pnpm lint
+
+# Browser tests. Needs the backend and the storefront running
+pnpm test:e2e
 
 # Format check / fix
 pnpm format

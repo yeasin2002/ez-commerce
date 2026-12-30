@@ -1,5 +1,9 @@
 import { HttpTypes } from "@medusajs/types";
 
+/** Product links use the handle. IDs are accepted for older shared links. */
+export const getProductLookup = (handleOrId: string) =>
+  handleOrId.startsWith("prod_") ? { id: handleOrId } : { handle: handleOrId };
+
 export const isSimpleProduct = (product: HttpTypes.StoreProduct): boolean => {
   return (
     product.options?.length === 1 && product.options[0].values?.length === 1
@@ -76,24 +80,4 @@ export const getProductPatches = (
   }
 
   return undefined;
-};
-
-export const getProductSoldCount = (
-  product: HttpTypes.StoreProduct,
-): number | undefined => {
-  return (
-    (product.metadata?.soldCount as number) ||
-    (product.metadata?.sold_count as number) ||
-    undefined
-  );
-};
-
-export const getProductViewingCount = (
-  product: HttpTypes.StoreProduct,
-): number | undefined => {
-  return (
-    (product.metadata?.viewingCount as number) ||
-    (product.metadata?.viewing_count as number) ||
-    undefined
-  );
 };

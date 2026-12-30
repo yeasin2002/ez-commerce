@@ -31,7 +31,7 @@ sequenceDiagram
 3. Action calls `sdk.auth.register("customer", "emailpass", { email, password })`.
 4. Pending customer details (`first_name`, `last_name`, `phone`) are temporarily stored in `_medusa_pending_customer` cookie.
 5. Action calls `completeLogin(email, password)`:
-   - If backend requires verification (`verification_required: true`), requests verification code via `sdk.auth.verification.request` and redirects user to `/[countryCode]/otp?email=...`.
+   - If backend requires verification (`verification_required: true`), requests verification code via `sdk.auth.verification.request` and redirects user to `/[countryCode]/verify-email?email=...`.
    - If verification is not required, retrieves or creates customer profile via `sdk.store.customer.create`, sets `_medusa_jwt` cookie, transfers guest cart items, and redirects to `/[countryCode]/account`.
 
 ### B. Customer Login (`/login`)
@@ -39,20 +39,20 @@ sequenceDiagram
 2. Storefront calls `login(null, formData)`.
 3. Calls `sdk.auth.login("customer", "emailpass", { email, password })`.
 4. If valid, stores session token in `_medusa_jwt`, reconciles customer profile, transfers active cart, and redirects to `/[countryCode]/account`.
-5. If verification is required, redirects to `/[countryCode]/otp?email=...`.
+5. If verification is required, redirects to `/[countryCode]/verify-email?email=...`.
 
 ### C. Password Reset Flow (`/forgot-password`)
 1. **Request Reset Token**:
    - Customer submits their email on `/[countryCode]/forgot-password`.
    - Action calls `sdk.auth.resetPassword("customer", "emailpass", { identifier: email })`.
    - Medusa emits the `auth.password_reset` event with the generated reset token.
-   - For local development, the token is logged to both backend and storefront terminal in highlighted ANSI colors.
+   - For local development, the token is logged to the backend terminal.
 2. **Submit New Password with Token**:
-   - Customer enters the received reset token and their new password (min 6 characters).
+   - Customer enters the received reset token and their new password (min 8 characters).
    - Action calls `sdk.auth.updateProvider("customer", "emailpass", { password: newPassword }, token)`.
    - On success, customer is redirected to `/[countryCode]/login`.
 
-### D. OTP & Email Verification (`/otp` & `/verify-email`)
+### D. OTP & Email Verification (`/verify-email`)
 1. Customer enters 6-digit OTP or verification code.
 2. Storefront calls `confirmEmailVerification(code)`.
 3. Action calls `sdk.auth.verification.confirm({ code })`.
@@ -64,7 +64,7 @@ sequenceDiagram
 
 When testing locally without an active SMTP email provider (such as SendGrid or Resend):
 - Medusa emits auth events (`auth.password_reset`, `auth.verification_requested`).
-- The backend subscriber (`apps/backend/src/subscribers/auth-notifications.ts`) and storefront actions log generated tokens and OTPs directly to the terminal with vibrant ANSI colors:
+- The backend subscriber (`apps/backend/src/subscribers/auth-notifications.ts`) logs generated tokens and codes to the backend terminal, but never in production:
   ```
   ⚡ [MEDUSA AUTH EVENT]
   Event Name: auth.password_reset

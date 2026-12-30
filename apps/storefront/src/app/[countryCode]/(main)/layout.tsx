@@ -1,14 +1,13 @@
 import { Footer } from "@/feature/home/Footer";
 import { Header } from "@/feature/home/Header";
-import React from "react";
 
-export default function OrderLayout({
+export default function MainLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />
