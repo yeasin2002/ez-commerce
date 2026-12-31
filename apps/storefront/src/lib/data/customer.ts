@@ -290,6 +290,14 @@ async function completeLogin(
   return { state: "success" };
 }
 
+const isEmailEnabled = async () => {
+  const { enabled } = await sdk.client.fetch<{ enabled: boolean }>(
+    "/store/email-status",
+    { cache: "no-store" },
+  );
+  return enabled;
+};
+
 // Request password reset for a customer identifier (email).
 // `emailEnabled` tells whether the store can send the link at all.
 export async function requestPasswordReset(
@@ -299,15 +307,12 @@ export async function requestPasswordReset(
   const normalizedEmail = email?.trim().toLowerCase();
 
   try {
-    const { enabled } = await sdk.client.fetch<{ enabled: boolean }>(
-      "/store/email-status",
-      { cache: "no-store" },
-    );
+    const emailEnabled = await isEmailEnabled();
     await sdk.auth.resetPassword("customer", "emailpass", {
       identifier: normalizedEmail,
       metadata: { country_code: countryCode },
     });
-    return { success: true, emailEnabled: enabled };
+    return { success: true, emailEnabled };
   } catch (error) {
     console.error("[Password Reset Request Error]", error);
     const message = error instanceof Error ? error.message : String(error);
@@ -364,7 +369,7 @@ export async function confirmEmailVerification(
 // blocked by verification, because the backend needs the token from that attempt.
 export async function resendVerificationCode(
   email: string,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; emailEnabled?: boolean; error?: string }> {
   const pending = await getPendingVerification();
 
   if (!pending || pending.email !== email?.trim().toLowerCase()) {
@@ -380,7 +385,7 @@ export async function resendVerificationCode(
   );
 
   return requested
-    ? { success: true }
+    ? { success: true, emailEnabled: await isEmailEnabled() }
     : {
         success: false,
         error: "We couldn't request a new code. Please sign in again.",

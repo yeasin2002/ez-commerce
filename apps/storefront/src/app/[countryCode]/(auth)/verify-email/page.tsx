@@ -98,7 +98,13 @@ export default function VerifyEmailPage({ params }: PageProps) {
     try {
       const res = await resendVerificationCode(email);
       if (res.success) {
-        setResendStatus("A new verification code has been requested.");
+        if (res.emailEnabled) {
+          setResendStatus("We sent a new code to your email address.");
+        } else {
+          setApiError(
+            "This store can't send email right now, so you won't get a code. Please contact us.",
+          );
+        }
       } else {
         setApiError(res.error || "Failed to resend code.");
       }
