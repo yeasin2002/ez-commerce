@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/storefront
+    env:
+      # The build only checks that a key exists. It doesn't contact the backend.
+      NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_only_for_ci
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter storefront
+      - run: cp .env.template .env
+      - name: Lint
+        run: pnpm lint
+      - name: Check types
+        run: pnpm exec next typegen && pnpm exec tsc --noEmit
+      - name: Build
+        run: pnpm build
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/backend
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      TEST_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      # The linter is installed at the root of the repository
+      - run: pnpm install --frozen-lockfile --filter dtc-starter-monorepo --filter @dtc/backend
+      - run: cp .env.template .env
+      - name: Lint
+        run: pnpm lint
+      # Also creates the types that the next step needs
+      - name: Build
+        run: pnpm build --no-lint
+      - name: Check types
+        run: pnpm exec tsc --noEmit
+      - name: Test
+        run: pnpm test
+
+  audit:
+    name: Known vulnerabilities (information only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm audit --prod
+        continue-on-error: true
