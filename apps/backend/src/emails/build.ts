@@ -352,29 +352,45 @@ type PasswordResetData = {
   metadata?: { country_code?: unknown };
 };
 
-const passwordReset = async (container: MedusaContainer, data: PasswordResetData) => ({
-  id: hash(data.token),
-  messages:
-    data.actor_type === "customer"
-      ? [
-          toCustomer("password-reset", data.entity_id, await getSupportEmail(container), {
-            subject: "Reset your password",
-            heading: "Reset your password",
-            intro: [
-              "Someone asked to reset the password of your account. Use the button to choose a new one.",
-            ],
-            button: {
-              label: "Choose a new password",
-              url: passwordResetLink(data.token, data.metadata?.country_code),
-            },
-            outro: [
-              "The link works once and stops working after 15 minutes.",
-              "If this wasn't you, ignore this email. Your password stays the same.",
-            ],
-          }),
-        ]
-      : [],
-});
+/** The page of the admin where staff choose a new password */
+export const adminPasswordResetLink = (container: MedusaContainer, token: string) => {
+  const { admin } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE);
+  const backend = (process.env.BACKEND_PUBLIC_URL || "http://localhost:9000").replace(/\/+$/, "");
+  return `${backend}${admin?.path ?? "/app"}/reset-password?token=${encodeURIComponent(token)}`;
+};
+
+const passwordReset = async (container: MedusaContainer, data: PasswordResetData) => {
+  const body = (account: string, url: string): EmailBody => ({
+    subject: "Reset your password",
+    heading: "Reset your password",
+    intro: [
+      `Someone asked to reset the password of your ${account}. Use the button to choose a new one.`,
+    ],
+    button: { label: "Choose a new password", url },
+    outro: [
+      "The link works once and stops working after 15 minutes.",
+      "If this wasn't you, ignore this email. Your password stays the same.",
+    ],
+  });
+  const messages: Message[] = [];
+  if (data.actor_type === "customer") {
+    const link = passwordResetLink(data.token, data.metadata?.country_code);
+    const supportEmail = await getSupportEmail(container);
+    messages.push(
+      toCustomer("password-reset", data.entity_id, supportEmail, body("account", link))
+    );
+  }
+  if (data.actor_type === "user") {
+    messages.push({
+      template: "admin-password-reset",
+      to: data.entity_id,
+      content: renderEmail(
+        body("admin account", adminPasswordResetLink(container, data.token))
+      ),
+    });
+  }
+  return { id: hash(data.token), messages };
+};
 
 type VerificationData = { entity_id: string; entity_type: string; code?: string };
 

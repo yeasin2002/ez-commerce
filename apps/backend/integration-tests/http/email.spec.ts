@@ -1,8 +1,9 @@
-import { generateJwtToken, Modules } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils";
 import {
   beginReturnOrderWorkflow,
   cancelOrderWorkflow,
   confirmReturnRequestWorkflow,
+  createUserAccountWorkflow,
   createOrderFulfillmentWorkflow,
   createOrderShipmentWorkflow,
   markOrderFulfillmentAsDeliveredWorkflow,
@@ -19,6 +20,7 @@ jest.setTimeout(240 * 1000);
 
 const SMTP_PORT = 25251;
 const STOREFRONT = "https://shop.example.com";
+const BACKEND = "https://api.example.com";
 const STORE = "store@example.com";
 const BUYER = "buyer@example.com";
 const PASSWORD = "supersecret";
@@ -34,6 +36,7 @@ medusaIntegrationTestRunner({
     SMTP_PASSWORD: "secret",
     EMAIL_FROM: "Test Shop <orders@example.com>",
     STOREFRONT_URL: STOREFRONT,
+    BACKEND_PUBLIC_URL: BACKEND,
     STORE_NOTIFICATION_EMAIL: STORE,
   },
   testSuite: ({ api, getContainer }) => {
@@ -313,6 +316,38 @@ medusaIntegrationTestRunner({
       expect(await listNotifications({ status: "failure" })).toEqual([]);
     });
 
+    it("sends an email again that a crash left unfinished, but never one with a secret", async () => {
+      const service: any = getContainer().resolve(Modules.NOTIFICATION);
+      const order = await placeOrder();
+      await waitForEmail(BUYER, /confirmed$/);
+      await waitForEmail(STORE, /^New order/);
+      const [confirmed] = await waitFor(async () => {
+        const found = await listNotifications({ to: BUYER, status: "success" });
+        return found.length ? found : undefined;
+      }, "the email to be saved");
+      const [recent, secret] = await service.createNotifications([
+        { to: "recent@example.com", channel: "email", template: "a", trigger_type: "order.placed", content: { subject: "Recent", text: "x", html: "x" } },
+        { to: "secret@example.com", channel: "email", template: "b", trigger_type: "auth.password_reset", content: { subject: "Secret", text: "x", html: "x" } },
+      ]);
+      const ids = [confirmed.id, recent.id, secret.id];
+      await service.updateNotifications(ids.map((id) => ({ id, status: "pending" })));
+      await getContainer()
+        .resolve(ContainerRegistrationKeys.PG_CONNECTION)
+        .raw("update notification set created_at = now() - interval '11 minutes' where id in (?, ?)", [
+          confirmed.id,
+          secret.id,
+        ]);
+      smtp.emails = [];
+
+      await retryEmails(getContainer());
+
+      expect(smtp.emails).toHaveLength(1);
+      expect(smtp.to(BUYER)[0].subject).toBe(`Order #${order.display_id} confirmed`);
+      const saved = await listNotifications({ id: ids });
+      const getStatus = (id: string) => saved.find((email) => email.id === id)!.status;
+      expect(ids.map(getStatus)).toEqual(["success", "pending", "failure"]);
+    });
+
     describe("password reset", () => {
       const email = "reset@example.com";
       const requestReset = (identifier = email, metadata = {}) =>
@@ -340,6 +375,31 @@ medusaIntegrationTestRunner({
           post("/auth/customer/emailpass", { email, password });
         expect((await login("new-password")).status).toBe(200);
         expect((await login(PASSWORD)).status).toBe(401);
+      });
+
+      it("emails staff a link to the admin that works once", async () => {
+        const admin = "admin@example.com";
+        const container = getContainer();
+        const { authIdentity } = await container
+          .resolve(Modules.AUTH)
+          .register("emailpass", { body: { email: admin, password: PASSWORD } } as any);
+        await createUserAccountWorkflow(container).run({
+          input: { authIdentityId: authIdentity!.id, userData: { email: admin } },
+        });
+        const reset = await post("/auth/user/emailpass/reset-password", { identifier: admin });
+        expect(reset.status).toBe(201);
+
+        const received = await waitForEmail(admin, /^Reset your password$/);
+        const token = await getResetToken(admin);
+        expectBoth(received, `${BACKEND}/app/reset-password?token=${token}`, "15 minutes");
+        expect(JSON.stringify(await listNotifications())).not.toContain(token);
+
+        const update = (password: string) =>
+          post("/auth/user/emailpass/update", { password }, token);
+        expect((await update("new-password")).status).toBe(200);
+        expect((await update("other-password")).status).toBe(401);
+        const login = await post("/auth/user/emailpass", { email: admin, password: "new-password" });
+        expect(login.status).toBe(200);
       });
 
       it("refuses the token after 15 minutes", async () => {

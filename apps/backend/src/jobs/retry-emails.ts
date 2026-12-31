@@ -2,11 +2,14 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { EventData, RETRYABLE_EVENTS } from "../emails/build";
 import { sendEventEmails } from "../emails/send";
+import { failStuckEmailsWorkflow } from "../workflows/fail-stuck-emails";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Sends the emails that failed in the last day again. Older ones stay recorded as failed. */
 export default async function retryEmails(container: MedusaContainer) {
+  await failStuckEmailsWorkflow(container).run();
+
   const failed = await container.resolve(Modules.NOTIFICATION).listNotifications(
     {
       channel: "email",
