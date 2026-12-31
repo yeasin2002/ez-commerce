@@ -1,0 +1,145 @@
+# Production setup for one server. See README.md in this folder.
+name: ez-commerce-production
+
+x-backend: &backend
+  image: ez-commerce-backend
+  build:
+    context: ..
+    dockerfile: apps/backend/Dockerfile
+  init: true
+  environment: &backend-environment
+    NODE_ENV: production
+    DATABASE_URL: postgres://medusa:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/medusa
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+    COOKIE_SECRET: ${COOKIE_SECRET:?Set COOKIE_SECRET}
+    STOREFRONT_URL: https://${STORE_DOMAIN:?Set STORE_DOMAIN}
+    # Used in password reset links of admins, and by the payment and courier services
+    BACKEND_PUBLIC_URL: https://${API_DOMAIN:?Set API_DOMAIN}
+    STORE_CORS: https://${STORE_DOMAIN}
+    ADMIN_CORS: https://${API_DOMAIN}
+    AUTH_CORS: https://${STORE_DOMAIN},https://${API_DOMAIN}
+    S3_ENDPOINT: ${S3_ENDPOINT:?Set S3_ENDPOINT}
+    S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET}
+    S3_REGION: ${S3_REGION:?Set S3_REGION}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
+    S3_FILE_URL: ${S3_FILE_URL:?Set S3_FILE_URL}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_SECURE: ${SMTP_SECURE:-false}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    EMAIL_FROM: ${EMAIL_FROM:-}
+    STORE_NOTIFICATION_EMAIL: ${STORE_NOTIFICATION_EMAIL:-}
+    SSLCOMMERZ_STORE_ID: ${SSLCOMMERZ_STORE_ID:-}
+    SSLCOMMERZ_STORE_PASSWORD: ${SSLCOMMERZ_STORE_PASSWORD:-}
+    SSLCOMMERZ_SANDBOX: ${SSLCOMMERZ_SANDBOX:-true}
+    STEADFAST_API_KEY: ${STEADFAST_API_KEY:-}
+    STEADFAST_SECRET_KEY: ${STEADFAST_SECRET_KEY:-}
+    STEADFAST_WEBHOOK_TOKEN: ${STEADFAST_WEBHOOK_TOKEN:-}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    GOOGLE_CALLBACK_URL: https://${STORE_DOMAIN}/login/google
+    SENTRY_DSN: ${SENTRY_DSN:-}
+
+services:
+  # The only service that the internet reaches. The backend trusts the visitor address it gets from
+  # exactly one proxy, so never add "ports" to the backend.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      STORE_DOMAIN: ${STORE_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        # Lets the storefront reach the backend by its public address without leaving the server
+        aliases:
+          - ${API_DOMAIN}
+
+  storefront:
+    image: ez-commerce-storefront
+    build:
+      context: ..
+      dockerfile: apps/storefront/Dockerfile
+      args:
+        NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_MEDUSA_BACKEND_URL: https://${API_DOMAIN}
+        NEXT_PUBLIC_BASE_URL: https://${STORE_DOMAIN}
+        NEXT_PUBLIC_DEFAULT_REGION: ${NEXT_PUBLIC_DEFAULT_REGION:-bd}
+        NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED: ${NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED:-false}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        MEDUSA_CLOUD_S3_HOSTNAME: ${MEDUSA_CLOUD_S3_HOSTNAME:-}
+        MEDUSA_CLOUD_S3_PATHNAME: ${MEDUSA_CLOUD_S3_PATHNAME:-}
+    init: true
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Runs once at every start, before the backend. Does nothing when the database is up to date.
+  migrate:
+    <<: *backend
+    command: ["node", "node_modules/@medusajs/cli/cli.js", "db:migrate"]
+    healthcheck:
+      disable: true
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medusa
+      POSTGRES_USER: medusa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the first start runs a temporary server that only has a socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "medusa", "-d", "medusa"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Saves waiting events and workflows to disk, and never drops them to free memory
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

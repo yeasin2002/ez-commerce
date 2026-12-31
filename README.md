@@ -164,6 +164,12 @@ pnpm dev
 
 ---
 
+## 🚢 Production
+
+The `deploy` folder runs the whole store on one server with Docker Compose, https certificates and database backups. See [deploy/README.md](deploy/README.md).
+
+---
+
 ## 🛠️ Main Development Commands
 
 Run these scripts from the monorepo root:
