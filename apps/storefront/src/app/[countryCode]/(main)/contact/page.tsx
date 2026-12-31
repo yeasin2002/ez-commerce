@@ -1,63 +1,18 @@
-"use client";
-
-import { CommonInput } from "@/components/shared";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  AlertCircle,
-  Check,
-  Clock,
-  HelpCircle,
-  Mail,
-  Phone,
-} from "lucide-react";
+import { ContactForm } from "@/feature/contact/ContactForm";
+import { getStoreContent } from "@lib/data/store-content";
+import { Clock, HelpCircle, Mail, Phone } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import * as z from "zod";
 
-const SUPPORT_EMAIL = "FootyStyleHub@gmail.com";
-
-const contactSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters long"),
-  email: z.string().email("Please enter a valid email address"),
-  message: z.string().min(10, "Message must be at least 10 characters long"),
-  agreeToPolicy: z.literal(true, {
-    message: "You must agree to the Privacy Policy",
-  }),
-});
-
-type ContactFormData = z.infer<typeof contactSchema>;
-
-export default function ContactUsPage() {
-  const { countryCode } = useParams();
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-  } = useForm<ContactFormData>({
-    resolver: zodResolver(contactSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      message: "",
-    },
-  });
-
-  // The store can't send email yet, so the message opens in the customer's own
-  // email app instead of being lost.
-  const onSubmit = ({ name, email, message }: ContactFormData) => {
-    const subject = encodeURIComponent(`Message from ${name}`);
-    const body = encodeURIComponent(`${message}\n\n${name}\n${email}`);
-    window.location.assign(
-      `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`,
-    );
-    setIsSubmitted(true);
-    reset();
-  };
+export default async function ContactUsPage({
+  params,
+}: {
+  params: Promise<{ countryCode: string }>;
+}) {
+  const [{ countryCode }, { store_details }] = await Promise.all([
+    params,
+    getStoreContent(),
+  ]);
+  const { support_email, phone, opening_hours } = store_details;
 
   return (
     <div className="py-8">
@@ -83,12 +38,17 @@ export default function ContactUsPage() {
           Contact Us
         </h1>
         <p className="mt-3 text-sm text-mute leading-relaxed max-w-xl mx-auto">
-          Please use the form below to get in touch. You can also reach our
-          customer support team directly at{" "}
-          <span className="font-bold text-ink dark:text-foreground whitespace-nowrap">
-            +1 (832) 387-6391
-          </span>
-          .
+          Please use the form below to get in touch.
+          {phone && (
+            <>
+              {" "}
+              You can also reach our customer support team directly at{" "}
+              <span className="font-bold text-ink dark:text-foreground whitespace-nowrap">
+                {phone}
+              </span>
+              .
+            </>
+          )}
         </p>
       </div>
 
@@ -109,17 +69,19 @@ export default function ContactUsPage() {
 
             <div className="space-y-4 pt-4 border-t border-hairline-soft dark:border-border">
               {/* Phone */}
-              <div className="flex items-start gap-4">
-                <div className="p-2 bg-cloud dark:bg-muted rounded-full text-ink dark:text-foreground shrink-0">
-                  <Phone className="h-4 w-4" />
+              {phone && (
+                <div className="flex items-start gap-4">
+                  <div className="p-2 bg-cloud dark:bg-muted rounded-full text-ink dark:text-foreground shrink-0">
+                    <Phone className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-mute">
+                      Customer Care
+                    </h3>
+                    <p className="text-sm font-medium mt-1">{phone}</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-mute">
-                    Customer Care
-                  </h3>
-                  <p className="text-sm font-medium mt-1">+1 (832) 387-6391</p>
-                </div>
-              </div>
+              )}
 
               {/* Email */}
               <div className="flex items-start gap-4">
@@ -130,22 +92,26 @@ export default function ContactUsPage() {
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-mute">
                     Email
                   </h3>
-                  <p className="text-sm font-medium mt-1">{SUPPORT_EMAIL}</p>
+                  <p className="text-sm font-medium mt-1 break-all">
+                    {support_email}
+                  </p>
                 </div>
               </div>
 
               {/* Hours */}
-              <div className="flex items-start gap-4">
-                <div className="p-2 bg-cloud dark:bg-muted rounded-full text-ink dark:text-foreground shrink-0">
-                  <Clock className="h-4 w-4" />
+              {opening_hours && (
+                <div className="flex items-start gap-4">
+                  <div className="p-2 bg-cloud dark:bg-muted rounded-full text-ink dark:text-foreground shrink-0">
+                    <Clock className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-mute">
+                      Opening Hours
+                    </h3>
+                    <p className="text-sm font-medium mt-1">{opening_hours}</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-mute">
-                    Opening Hours
-                  </h3>
-                  <p className="text-sm font-medium mt-1">24/7 Service</p>
-                </div>
-              </div>
+              )}
             </div>
           </div>
 
@@ -157,8 +123,8 @@ export default function ContactUsPage() {
                 Quick Response Time
               </h4>
               <p className="text-xs text-canvas/70 dark:text-muted-foreground mt-1 leading-relaxed">
-                We typically reply to all email inquiries within 2 hours. For
-                immediate support, please give us a call.
+                We typically reply to all email inquiries within 2 hours.
+                {phone && " For immediate support, please give us a call."}
               </p>
             </div>
           </div>
@@ -166,108 +132,10 @@ export default function ContactUsPage() {
 
         {/* Right Column: Contact form */}
         <div className="bg-canvas dark:bg-card border border-hairline-soft dark:border-border rounded-2xl p-6 md:p-8">
-          {isSubmitted ? (
-            // Success Screen
-            <div className="py-12 text-center space-y-4 max-w-md mx-auto">
-              <div className="h-16 w-16 bg-sale/10 text-sale rounded-full flex items-center justify-center mx-auto mb-6">
-                <Check className="h-8 w-8" />
-              </div>
-              <h2 className="font-display text-3xl uppercase">Almost done</h2>
-              <p className="text-xs text-mute leading-relaxed">
-                Your message is ready in your email app. Press send there, or
-                write to {SUPPORT_EMAIL} yourself.
-              </p>
-              <button
-                onClick={() => setIsSubmitted(false)}
-                className="mt-6 border border-hairline dark:border-border hover:bg-cloud dark:hover:bg-muted text-ink dark:text-foreground px-6 py-2.5 rounded-full text-xs font-semibold tracking-wider transition-colors cursor-pointer"
-              >
-                Send Another Message
-              </button>
-            </div>
-          ) : (
-            // Form Screen
-            <form
-              method="post"
-              onSubmit={handleSubmit(onSubmit)}
-              className="space-y-6"
-            >
-              <div>
-                <h2 className="font-display text-2xl uppercase tracking-wide">
-                  Contact Us
-                </h2>
-                <p className="mt-2 text-xs text-mute leading-relaxed">
-                  Please submit all general enquiries in the contact form below
-                  and we look forward to hearing from you soon.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Name field */}
-                <CommonInput
-                  label="Your Name"
-                  placeholder="e.g. John Doe"
-                  error={errors.name}
-                  {...register("name")}
-                />
-
-                {/* Email field */}
-                <CommonInput
-                  label="Your Email"
-                  placeholder="e.g. john@example.com"
-                  type="email"
-                  error={errors.email}
-                  {...register("email")}
-                />
-              </div>
-
-              {/* Message field */}
-              <CommonInput
-                label="Your Message"
-                placeholder="Enter please your message"
-                textarea
-                error={errors.message}
-                {...register("message")}
-              />
-
-              {/* Privacy Policy Checkbox */}
-              <div className="space-y-2">
-                <label className="flex items-start gap-3 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    {...register("agreeToPolicy")}
-                    className="mt-1 shrink-0 rounded border-hairline dark:border-border accent-ink dark:accent-foreground h-3.5 w-3.5 focus:ring-0 focus:ring-offset-0 focus:outline-none"
-                  />
-                  <span className="text-xs text-charcoal dark:text-stone leading-snug">
-                    I agree to the{" "}
-                    <Link
-                      href={`/${countryCode}/privacy-policy`}
-                      target="_blank"
-                      className="underline hover:text-ink dark:hover:text-foreground transition-colors"
-                    >
-                      Privacy Policy
-                    </Link>{" "}
-                    of the website.
-                  </span>
-                </label>
-                {errors.agreeToPolicy && (
-                  <span className="text-[10px] font-semibold text-sale flex items-center gap-1">
-                    <AlertCircle className="h-3 w-3 shrink-0" />
-                    {errors.agreeToPolicy.message}
-                  </span>
-                )}
-              </div>
-
-              {/* Submit button */}
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  className="bg-ink dark:bg-primary hover:bg-charcoal dark:hover:bg-primary/95 text-canvas dark:text-primary-foreground px-8 py-3 rounded-full font-semibold transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer text-xs uppercase tracking-wider focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-ink"
-                >
-                  Send
-                </button>
-              </div>
-            </form>
-          )}
+          <ContactForm
+            countryCode={countryCode}
+            supportEmail={store_details.support_email}
+          />
         </div>
       </div>
     </div>
