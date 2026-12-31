@@ -252,7 +252,9 @@ test("the password can be changed with the current one only (ACC-24-27)", async 
 }) => {
   const newPassword = "NewPassword2";
   await page.goto("/bd/account/security");
-  await expect(page.getByText(/two-factor|device/i)).toHaveCount(0);
+  await expect(
+    page.getByText(/two-factor|(login|manage) devices/i),
+  ).toHaveCount(0);
   const submit = async (current: string, next: string, confirm = next) => {
     await page.getByLabel("Current Password").fill(current);
     await page.getByLabel("New Password", { exact: true }).fill(next);

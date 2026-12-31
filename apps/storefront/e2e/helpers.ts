@@ -236,7 +236,7 @@ export async function createOrder(
   return order;
 }
 
-/** Orders in the database for an email. Read only. */
+/** Orders for an email. Reads the database, "medusa-backend" unless E2E_DATABASE is set. */
 export function findOrders(
   email: string,
 ): { id: string; display_id: number; status: string }[] {
@@ -251,7 +251,7 @@ export function findOrders(
         "-U",
         "postgres",
         "-d",
-        "medusa-backend",
+        process.env.E2E_DATABASE ?? "medusa-backend",
         "-At",
         "-c",
         sql,

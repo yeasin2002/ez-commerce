@@ -156,7 +156,7 @@ test.describe("after packing", () => {
     const route = `/admin/orders/${id}`;
     const { order } = await api(route, { token });
     const items = [{ id: order.items[0].id, quantity: 2 }];
-    const packed = await api(`${route}/fulfillments`, {
+    const packed = await api(`${route}/fulfillments?fields=fulfillments.id`, {
       token,
       body: { items },
     });
