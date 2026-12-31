@@ -22,10 +22,11 @@ export default async function rankSizeAndEditionValues({
   });
 
   for (const option of options) {
-    // Keep an order chosen in the admin.
-    if (option.values.some(({ rank }) => rank != null)) continue;
+    // Keep an order chosen in the admin. Medusa's generated type lacks `rank`.
+    const values = option.values as { value: string; rank?: number | null }[];
+    if (values.some(({ rank }) => rank != null)) continue;
 
-    const existing = option.values.map(({ value }) => value);
+    const existing = values.map(({ value }) => value);
     const ranks = Object.fromEntries(
       VALUE_ORDER[option.title]
         .filter((value) => existing.includes(value))
