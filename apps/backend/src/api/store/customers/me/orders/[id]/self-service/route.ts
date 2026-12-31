@@ -6,7 +6,9 @@ import {
   getReturnableItems,
   getReturnRefusal,
   SELF_SERVICE_ORDER_FIELDS,
+  SELF_SERVICE_RETURN_FIELDS,
   SelfServiceOrder,
+  SelfServiceReturn,
 } from "../../../../../../../utils/order-self-service";
 
 /** What the customer can still do with this order, and the returns they already asked for */
@@ -33,22 +35,21 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     entity: "return",
     fields: [
       "id",
-      "status",
-      "requested_at",
+      ...SELF_SERVICE_RETURN_FIELDS,
       "items.id",
-      "items.item_id",
-      "items.quantity",
       "items.reason.label",
     ],
     // "open" returns are drafts staff are still working on
     filters: { order_id: order.id, status: ["requested", "partially_received", "received", "canceled"] },
   });
 
+  const pastReturns = returns as unknown as SelfServiceReturn[];
+
   return res.status(200).json({
     cancel_refusal: getCancelRefusal(order),
     refund: getRefund(order),
-    returnable_items: getReturnableItems(order),
-    return_refusal: getReturnRefusal(order),
+    returnable_items: getReturnableItems(order, pastReturns),
+    return_refusal: getReturnRefusal(order, pastReturns),
     returns,
   });
 }

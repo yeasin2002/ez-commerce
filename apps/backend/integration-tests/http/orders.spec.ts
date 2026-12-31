@@ -255,14 +255,18 @@ medusaIntegrationTestRunner({
         }
         expect((await lookup("900100", "01911000444")).status).toBe(429);
 
-        // One order, many phones
-        for (let i = 0; i < 10; i++) {
-          expect((await lookup(String(display_id), `0191100050${i}`)).status).toBe(404);
+        // One order, many phones. Order numbers that don't exist are limited the same way, so the
+        // limit reveals nothing.
+        for (const number of [display_id, 800001]) {
+          const guess = (i: number) => lookup(String(number), `01911${number + i}`);
+          for (let i = 0; i < 50; i++) expect((await guess(i)).status).toBe(404);
+          // Someone else's guesses don't lock the buyer out
+          expect((await lookup(String(number), "01911000333")).status).toBe(
+            number === display_id ? 200 : 404
+          );
+          for (let i = 50; i < 99; i++) expect((await guess(i)).status).toBe(404);
+          expect((await guess(99)).status).toBe(429);
         }
-        expect((await lookup(String(display_id), "01911000333")).status).toBe(429);
-        // Order numbers that don't exist are limited the same way, so the limit reveals nothing
-        for (let i = 0; i < 10; i++) await lookup("800001", `0191100060${i}`);
-        expect((await lookup("800001", "01911000333")).status).toBe(429);
       });
     });
 
@@ -500,6 +504,27 @@ medusaIntegrationTestRunner({
         ]);
 
         expect(results.map(({ status }) => status).sort()).toEqual([200, 400]);
+        expect(await query("return", ["id"], { order_id: id })).toHaveLength(1);
+      });
+
+      it("doesn't swap a unit that is too old for a recent one that was returned", async () => {
+        const token = await createCustomer("return-split@example.com");
+        const { id } = await createOrder({ token, quantity: 2 });
+        const [item] = await getItems(id);
+        const body = { items: [{ id: item.id, quantity: 1 }] };
+        const oldPackage = await deliver(id);
+        await sql("update fulfillment set delivered_at = now() - interval '40 days' where id = ?", [
+          oldPackage,
+        ]);
+        await deliver(id);
+
+        expect((await requestReturn(id, token, body)).status).toBe(200);
+
+        expect(await getSelfService(id, token)).toMatchObject({
+          returnable_items: [],
+          return_refusal: expect.stringContaining("That time has passed"),
+        });
+        expect((await requestReturn(id, token, body)).status).toBe(400);
         expect(await query("return", ["id"], { order_id: id })).toHaveLength(1);
       });
 

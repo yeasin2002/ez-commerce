@@ -19,7 +19,9 @@ import {
   getReturnableItems,
   getReturnRefusal,
   SELF_SERVICE_ORDER_FIELDS,
+  SELF_SERVICE_RETURN_FIELDS,
   SelfServiceOrder,
+  SelfServiceReturn,
 } from "../utils/order-self-service";
 import { validateCustomerOrderStep } from "./cancel-customer-order";
 
@@ -33,17 +35,18 @@ export type RequestCustomerReturnInput = {
 
 type ValidateReturnInput = {
   order: SelfServiceOrder;
+  returns: SelfServiceReturn[];
   items: RequestCustomerReturnInput["items"];
 };
 
 const validateReturnStep = createStep(
   "validate-customer-return",
-  async ({ order, items }: ValidateReturnInput) => {
-    const refusal = getReturnRefusal(order);
+  async ({ order, returns, items }: ValidateReturnInput) => {
+    const refusal = getReturnRefusal(order, returns);
     if (refusal) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, refusal);
 
     const returnable = new Map(
-      getReturnableItems(order).map(({ id, quantity }) => [id, quantity])
+      getReturnableItems(order, returns).map(({ id, quantity }) => [id, quantity])
     );
     if (items.some(({ id, quantity }) => quantity > (returnable.get(id) ?? 0))) {
       throw new MedusaError(
@@ -69,7 +72,16 @@ export const requestCustomerReturnWorkflow = createWorkflow(
     validateCustomerOrderStep({ orders, order_id: input.order_id });
 
     const order = transform({ orders }, ({ orders }) => orders[0] as unknown as SelfServiceOrder);
-    validateReturnStep({ order, items: input.items });
+    const { data: returns } = useQueryGraphStep({
+      entity: "return",
+      fields: SELF_SERVICE_RETURN_FIELDS,
+      filters: { order_id: input.order_id, status: ["requested", "partially_received", "received"] },
+    }).config({ name: "get-past-returns" });
+    validateReturnStep({
+      order,
+      returns: transform({ returns }, ({ returns }) => returns as unknown as SelfServiceReturn[]),
+      items: input.items,
+    });
 
     const orderChange = beginReturnOrderWorkflow.runAsStep({
       input: transform({ order, input }, ({ order, input }) => ({

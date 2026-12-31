@@ -1,6 +1,7 @@
 /** What a customer may do with their own order, without asking the store. */
 
 export const RETURN_WINDOW_DAYS = 30;
+const RETURN_WINDOW_MS = RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 export const SELF_SERVICE_ORDER_FIELDS = [
   "id",
@@ -49,20 +50,33 @@ export type SelfServiceOrder = {
     | null;
 };
 
+/** Medusa can't load these together with the order */
+export const SELF_SERVICE_RETURN_FIELDS = [
+  "status",
+  "requested_at",
+  "items.item_id",
+  "items.quantity",
+];
+
+export type SelfServiceReturn = {
+  status: string;
+  requested_at?: Date | string | null;
+  items?: { item_id: string; quantity: unknown }[] | null;
+};
+
 const sum = (rows?: Amounts) => (rows ?? []).reduce((total, { amount }) => total + Number(amount), 0);
 
 const getPayments = (order: SelfServiceOrder) =>
   (order.payment_collections ?? []).flatMap(({ payments }) => payments ?? []);
 
-/**
- * Money can go back by itself only when an online payment was captured. Medusa would also record a
- * "refund" for cash the store already received, although nobody gets their money back.
- */
+/** Medusa also records a "refund" for cash, although nobody gets their money back. */
+const isCash = (provider_id: string) => provider_id.startsWith("pp_system");
+
+/** Money can go back by itself only when an online payment was captured. */
 const canUndoPayments = (order: SelfServiceOrder) =>
-  getPayments(order).every(({ provider_id, captures }) => {
-    const isCash = provider_id.startsWith("pp_system");
-    return isCash ? !captures?.length : !!captures?.length;
-  });
+  getPayments(order).every(({ provider_id, captures }) =>
+    isCash(provider_id) ? !captures?.length : !!captures?.length
+  );
 
 const isPackedOrShipped = (order: SelfServiceOrder) =>
   (order.fulfillments ?? []).some(({ canceled_at }) => !canceled_at);
@@ -83,7 +97,9 @@ export const getCancelRefusal = (order: SelfServiceOrder) => {
 export const getRefund = (order: SelfServiceOrder) => {
   const payments = order.status === "canceled" ? getPayments(order) : [];
   const captured = payments.reduce((total, { captures }) => total + sum(captures), 0);
-  const refunded = payments.reduce((total, { refunds }) => total + sum(refunds), 0);
+  const refunded = payments
+    .filter(({ provider_id }) => !isCash(provider_id))
+    .reduce((total, { refunds }) => total + sum(refunds), 0);
   return { refunded, due: Math.max(0, captured - refunded) };
 };
 
@@ -93,38 +109,91 @@ export const getReturnableFulfillments = (order: SelfServiceOrder, now = Date.no
     ({ canceled_at, delivered_at }) =>
       !canceled_at &&
       !!delivered_at &&
-      now - new Date(delivered_at).getTime() <= RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000
+      now - new Date(delivered_at).getTime() <= RETURN_WINDOW_MS
   );
 
+const getUnreturnedQuantity = ({ detail }: SelfServiceOrder["items"][number]) =>
+  Number(detail.delivered_quantity) -
+  Number(detail.return_requested_quantity) -
+  Number(detail.return_received_quantity) -
+  Number(detail.return_dismissed_quantity);
+
+/** Units of an item that were delivered in the last 30 days and not returned since */
+const getRecentQuantity = (
+  itemId: string,
+  order: SelfServiceOrder,
+  returns: SelfServiceReturn[],
+  now: number
+) => {
+  const packages = (order.fulfillments ?? [])
+    .filter(({ canceled_at, delivered_at }) => !canceled_at && !!delivered_at)
+    .map(({ delivered_at, items }) => ({
+      time: new Date(delivered_at!).getTime(),
+      quantity: items
+        .filter(({ line_item_id }) => line_item_id === itemId)
+        .reduce((total, { quantity }) => total + Number(quantity), 0),
+    }))
+    .sort((a, b) => a.time - b.time);
+  const isInTime = (delivered: number, at: number) =>
+    delivered <= at && at - delivered <= RETURN_WINDOW_MS;
+
+  const pastReturns = returns
+    .filter(({ status }) => status !== "canceled")
+    .map(({ requested_at, items }) => ({
+      time: new Date(requested_at ?? now).getTime(),
+      quantity: (items ?? [])
+        .filter(({ item_id }) => item_id === itemId)
+        .reduce((total, { quantity }) => total + Number(quantity), 0),
+    }))
+    .sort((a, b) => a.time - b.time);
+
+  // A return took units from the oldest package that was in time on that day. Staff can accept more.
+  for (const { time, quantity } of pastReturns) {
+    let left = quantity;
+    const inTime = packages.filter((delivered) => isInTime(delivered.time, time));
+    for (const delivered of [...inTime, ...packages]) {
+      const taken = Math.min(left, delivered.quantity);
+      delivered.quantity -= taken;
+      left -= taken;
+    }
+  }
+
+  return packages
+    .filter(({ time }) => isInTime(time, now))
+    .reduce((total, { quantity }) => total + quantity, 0);
+};
+
 /** Quantities that were delivered in time and aren't part of another return */
-export const getReturnableItems = (order: SelfServiceOrder, now = Date.now()) => {
+export const getReturnableItems = (
+  order: SelfServiceOrder,
+  returns: SelfServiceReturn[],
+  now = Date.now()
+) => {
   if (order.status === "canceled") return [];
 
-  const recentItems = getReturnableFulfillments(order, now).flatMap(({ items }) => items);
-
   return order.items
-    .map(({ id, detail }) => {
-      const deliveredInTime = recentItems
-        .filter(({ line_item_id }) => line_item_id === id)
-        .reduce((total, { quantity }) => total + Number(quantity), 0);
-      const stillWithCustomer =
-        Number(detail.delivered_quantity) -
-        Number(detail.return_requested_quantity) -
-        Number(detail.return_received_quantity) -
-        Number(detail.return_dismissed_quantity);
-      return { id, quantity: Math.min(deliveredInTime, stillWithCustomer) };
-    })
+    .map((item) => ({
+      id: item.id,
+      quantity: Math.min(
+        getRecentQuantity(item.id, order, returns, now),
+        getUnreturnedQuantity(item)
+      ),
+    }))
     .filter(({ quantity }) => quantity > 0);
 };
 
 /** Why the customer can't return anything from this order, or null when they can */
-export const getReturnRefusal = (order: SelfServiceOrder, now = Date.now()) => {
-  if (getReturnableItems(order, now).length) return null;
+export const getReturnRefusal = (
+  order: SelfServiceOrder,
+  returns: SelfServiceReturn[],
+  now = Date.now()
+) => {
+  if (getReturnableItems(order, returns, now).length) return null;
   if (order.status === "canceled") return "This order is cancelled.";
   if (!order.items.some(({ detail }) => Number(detail.delivered_quantity) > 0)) {
     return `You can return items within ${RETURN_WINDOW_DAYS} days of delivery.`;
   }
-  return getReturnableFulfillments(order, now).length
-    ? "Every delivered item is already part of a return."
-    : `Items can be returned within ${RETURN_WINDOW_DAYS} days of delivery. That time has passed.`;
+  return order.items.some((item) => getUnreturnedQuantity(item) > 0)
+    ? `Items can be returned within ${RETURN_WINDOW_DAYS} days of delivery. That time has passed.`
+    : "Every delivered item is already part of a return.";
 };
