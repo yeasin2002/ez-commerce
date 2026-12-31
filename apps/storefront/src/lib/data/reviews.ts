@@ -66,7 +66,8 @@ const changeReview = async (
     await sdk.client.fetch(path, { ...init, headers: await getAuthHeaders() });
   } catch (error) {
     const { status, message } = error as Partial<FetchError>;
-    if (status === 401) return "Your session has expired. Please sign in again.";
+    if (status === 401)
+      return "Your session has expired. Please sign in again.";
     if (status === 400 && message) return message;
     return "Something went wrong and your change wasn't made. Please try again.";
   }

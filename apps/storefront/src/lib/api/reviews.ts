@@ -25,7 +25,10 @@ export const reviewsApi = {
   list: (
     productId: string,
     offset = 0,
-    init: { next?: { revalidate: number; tags: string[] }; cache?: RequestCache } = {},
+    init: {
+      next?: { revalidate: number; tags: string[] };
+      cache?: RequestCache;
+    } = {},
   ) =>
     sdk.client.fetch<ReviewPage>("/store/reviews", {
       query: { product_id: productId, offset },

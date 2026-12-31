@@ -132,8 +132,8 @@ export function ReviewForm({
         {...register("content")}
       />
       <p className="text-xs text-mute">
-        We check every review before it is published. It is shown with your first
-        name and the first letter of your last name.
+        We check every review before it is published. It is shown with your
+        first name and the first letter of your last name.
       </p>
 
       <FormMessage message={error ? { type: "error", text: error } : null} />

@@ -43,13 +43,13 @@ export function OwnReview({ productId, countryCode, access }: OwnReviewProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isRetrying, startRetry] = useTransition();
 
-  const closeForm = () => {
-    setIsEditing(false);
-    // The form had the focus
+  const toggleForm = (isOpen: boolean) => {
+    setIsEditing(isOpen);
+    // The button or form that had the focus is gone
     container.current?.focus();
   };
   const handleChanged = () => {
-    closeForm();
+    toggleForm(false);
     queryClient.invalidateQueries({ queryKey: REVIEW_KEYS.all() });
   };
 
@@ -96,7 +96,7 @@ export function OwnReview({ productId, countryCode, access }: OwnReviewProps) {
           productId={productId}
           review={review}
           onSaved={handleChanged}
-          onCancel={closeForm}
+          onCancel={() => toggleForm(false)}
         />
       );
     }
@@ -107,7 +107,7 @@ export function OwnReview({ productId, countryCode, access }: OwnReviewProps) {
           <Button
             size="lg"
             className="rounded-full bg-ink px-6 text-canvas hover:bg-charcoal"
-            onClick={() => setIsEditing(true)}
+            onClick={() => toggleForm(true)}
           >
             Write a review
           </Button>
@@ -132,7 +132,7 @@ export function OwnReview({ productId, countryCode, access }: OwnReviewProps) {
             variant="outline"
             size="lg"
             className="rounded-full border-hairline"
-            onClick={() => setIsEditing(true)}
+            onClick={() => toggleForm(true)}
           >
             Edit
           </Button>
@@ -204,7 +204,9 @@ function DeleteReviewButton({
               It will be removed from the store. You can write a new one later.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <FormMessage message={error ? { type: "error", text: error } : null} />
+          <FormMessage
+            message={error ? { type: "error", text: error } : null}
+          />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting} className="rounded-full">
               Cancel
