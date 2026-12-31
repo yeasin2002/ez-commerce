@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import checkEnvVariables from "./check-env-variables";
 import { withNetworkQr } from "./scripts/ip-to-qr";
@@ -14,8 +15,30 @@ const isLocalBackend = (
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  // Keeps the token of a reset link out of the Referer header
+  // Only for the Docker image, because "next start" doesn't support it
+  ...(process.env.BUILD_STANDALONE === "true" && {
+    output: "standalone" as const,
+    outputFileTracingRoot: path.join(__dirname, "../.."),
+  }),
   headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        {
+          key: "Permissions-Policy",
+          value: "camera=(), microphone=(), geolocation=()",
+        },
+        // Scripts aren't limited here: Next.js needs inline scripts, and
+        // allowing only its own would turn off caching for every page.
+        {
+          key: "Content-Security-Policy",
+          value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+        },
+      ],
+    },
+    // Keeps the token of a reset link out of the Referer header
     {
       source: "/:path*/forgot-password",
       headers: [{ key: "Referrer-Policy", value: "strict-origin" }],

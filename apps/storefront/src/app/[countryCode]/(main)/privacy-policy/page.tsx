@@ -25,6 +25,10 @@ const BROWSER_STORAGE = [
     kept: "At most 1 hour",
   },
   {
+    what: "A code that connects your browser to a sign-in with Google",
+    kept: "Until you are signed in, at most 10 minutes",
+  },
+  {
     what: "Your wishlist while you are signed out, and your light or dark theme",
     kept: "Until you clear your browser data",
   },
@@ -60,6 +64,11 @@ export default async function PrivacyPolicyPage({
           that we can&apos;t read. Your account also keeps your orders, the
           addresses you save and your wishlist. When you sign in, the wishlist
           from your browser moves to your account.
+        </li>
+        <li>
+          <strong>If you sign in with Google:</strong> when the store offers
+          this, Google gives us your name, email address, profile picture
+          address and Google account number. We never see your Google password.
         </li>
         <li>
           <strong>When you review a product:</strong> your rating and text. If
@@ -107,6 +116,13 @@ export default async function PrivacyPolicyPage({
           <Link href={`/${countryCode}/contact`}>contacting us</Link>.
         </li>
       </ul>
+
+      <h2>Error reports</h2>
+      <p>
+        When something breaks, the store may send a technical report to an error
+        monitoring service, so that we can fix it. We remove email addresses,
+        phone numbers and sign-in details from these reports first.
+      </p>
 
       <h2>What is saved in your browser</h2>
       <p>
