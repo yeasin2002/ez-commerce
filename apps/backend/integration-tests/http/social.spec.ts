@@ -1,4 +1,4 @@
-import { Modules, ProductStatus } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, Modules, ProductStatus } from "@medusajs/framework/utils";
 import { createStep, createWorkflow, WorkflowResponse } from "@medusajs/framework/workflows-sdk";
 import {
   cancelOrderWorkflow,
@@ -245,7 +245,13 @@ medusaIntegrationTestRunner({
           .createOrders(
             Array.from({ length: 30 }, () => ({ customer_id: id, currency_code: "bdt" }))
           );
+        const graph = jest.spyOn(getContainer().resolve(ContainerRegistrationKeys.QUERY), "graph");
         expect((await getAccess(token)).can_review).toBe(true);
+        const call = graph.mock.calls.findIndex(([{ entity }]) => entity === "order");
+        const { data } = await graph.mock.results[call].value;
+        graph.mockRestore();
+        // Only the order with this product is loaded
+        expect(data).toHaveLength(1);
       });
 
       it("allows one review per product, also for simultaneous requests", async () => {

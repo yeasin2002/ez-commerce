@@ -20,7 +20,8 @@ export const getReviewAccess = async (
   const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "order",
     fields: ["id", "status", "items.product_id", "items.detail.delivered_quantity"],
-    filters: { customer_id },
+    // Works, but is missing from the type
+    filters: { customer_id, items: { product_id } } as object,
   });
   const orders = data.filter(
     ({ status, items }) =>
