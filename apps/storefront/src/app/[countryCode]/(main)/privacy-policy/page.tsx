@@ -51,6 +51,10 @@ export default async function PrivacyPolicyPage({
           the same with or without an account.
         </li>
         <li>
+          <strong>When you cancel or return an order:</strong> the reason and
+          the note you give us.
+        </li>
+        <li>
           <strong>When you create an account:</strong> your name, email address,
           phone number and password. We store the password in a scrambled form
           that we can&apos;t read. Your account also keeps your orders, the
@@ -68,13 +72,16 @@ export default async function PrivacyPolicyPage({
         </li>
         <li>
           <strong>When you contact us:</strong> your name, email address and
-          message. The contact form opens the message in your own email app, and
-          we receive it only when you send it.
+          message. We save what you send with the contact form, so we can answer
+          you.
         </li>
       </ul>
       <p>
-        You pay in cash on delivery, so we don&apos;t ask for card or bank
-        details.
+        We never see or store your card, bank or mobile wallet details. If
+        online payment is available and you choose it, you enter them on the
+        page of the payment company SSLCommerz. It gets your name, email
+        address, phone number and address, the names of the products and the
+        amount. We keep the payment reference and the method you used.
       </p>
 
       <h2>What we use it for</h2>
@@ -129,6 +136,12 @@ export default async function PrivacyPolicyPage({
         in. If you order as a guest, anyone with the link to your confirmation
         page can open it. That page shows your name, city and items, but hides
         your street and phone number.
+      </p>
+      <p>
+        On the <Link href={`/${countryCode}/track-order`}>Track Order</Link>{" "}
+        page, anyone who knows an order number and the email address or phone
+        number used for it can see the items, total and delivery progress, but
+        not the name or address.
       </p>
 
       <h2>Changing or deleting your details</h2>
