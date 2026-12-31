@@ -2,7 +2,8 @@ export const fetchAdmin = async <T>(url: string, options?: RequestInit): Promise
   const res = await fetch(url, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      // The browser sets the type of a file upload itself
+      ...(options?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...options?.headers,
     },
     credentials: "include",

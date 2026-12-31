@@ -12,25 +12,10 @@ export const BRANDING = {
   slogan: "Shop smarter, live better",
 };
 
+/** The profile addresses are store details, which the owner edits in the admin. */
 export const SOCIAL_CONTACT = [
-  {
-    name: "Facebook",
-    icon: IconBrandFacebook,
-    url: "https://facebook.com",
-  },
-  {
-    name: "Instagram",
-    icon: IconBrandInstagram,
-    url: "https://instagram.com",
-  },
-  {
-    name: "Twitter",
-    icon: IconBrandTwitter,
-    url: "https://twitter.com",
-  },
-  {
-    name: "Youtube",
-    icon: IconBrandYoutube,
-    url: "https://youtube.com",
-  },
-];
+  { name: "Facebook", icon: IconBrandFacebook, field: "facebook_url" },
+  { name: "Instagram", icon: IconBrandInstagram, field: "instagram_url" },
+  { name: "Twitter", icon: IconBrandTwitter, field: "twitter_url" },
+  { name: "Youtube", icon: IconBrandYoutube, field: "youtube_url" },
+] as const;

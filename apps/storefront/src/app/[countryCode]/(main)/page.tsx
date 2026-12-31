@@ -10,6 +10,7 @@ import { ProductGrid } from "@/feature/home/ProductGrid";
 import { ValueProps } from "@/feature/home/ValueProps";
 import { listCategories } from "@lib/data/categories";
 import { listCollectionProducts } from "@lib/data/products";
+import { getStoreContent } from "@lib/data/store-content";
 import { orEmpty } from "@lib/util/or-empty";
 
 export default async function HomePage({
@@ -18,7 +19,8 @@ export default async function HomePage({
   params: Promise<{ countryCode: string }>;
 }) {
   const { countryCode } = await params;
-  const [categories, bestSellers, newArrivals] = await Promise.all([
+  const [content, categories, bestSellers, newArrivals] = await Promise.all([
+    getStoreContent(),
     orEmpty(listCategories({ fields: "id,name,handle,*products" })),
     orEmpty(listCollectionProducts("best-sellers", countryCode)),
     orEmpty(listCollectionProducts("new-arrivals", countryCode)),
@@ -26,10 +28,13 @@ export default async function HomePage({
 
   return (
     <>
-      <Hero countryCode={countryCode} />
-      <ValueProps />
+      <Hero countryCode={countryCode} content={content.hero} />
+      <ValueProps content={content.value_props} />
       <CategoryStrip countryCode={countryCode} categories={categories} />
-      <FeatureBanner countryCode={countryCode} />
+      <FeatureBanner
+        countryCode={countryCode}
+        content={content.feature_banner}
+      />
       <ProductGrid
         eyebrow="Trending"
         title="Best Sellers"
@@ -37,8 +42,11 @@ export default async function HomePage({
         products={bestSellers}
         viewAllHref={`/${countryCode}/collections/best-sellers`}
       />
-      <EditorialTiles countryCode={countryCode} />
-      <Marquee />
+      <EditorialTiles
+        countryCode={countryCode}
+        content={content.editorial_tiles}
+      />
+      <Marquee content={content.marquee} />
       <ProductGrid
         eyebrow="Just Landed"
         title="New Arrivals"
@@ -46,8 +54,11 @@ export default async function HomePage({
         products={newArrivals}
         viewAllHref={`/${countryCode}/collections/new-arrivals`}
       />
-      <InstagramGrid />
-      <FAQ />
+      <InstagramGrid
+        content={content.instagram}
+        profileUrl={content.store_details.instagram_url}
+      />
+      <FAQ content={content.faq} />
       <Newsletter />
     </>
   );

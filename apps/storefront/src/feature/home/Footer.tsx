@@ -1,6 +1,6 @@
 "use client";
 
-import { BRANDING, SOCIAL_CONTACT } from "@/config";
+import { BRANDING, SOCIAL_CONTACT, type StoreContent } from "@/config";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -36,9 +36,14 @@ const COLS = [
   },
 ];
 
-export function Footer() {
+export function Footer({
+  details,
+}: {
+  details: StoreContent["store_details"];
+}) {
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
+  const profiles = SOCIAL_CONTACT.filter(({ field }) => details[field]);
 
   return (
     <footer className="border-t border-hairline-soft bg-canvas pt-16">
@@ -54,20 +59,22 @@ export function Footer() {
             <p className="mt-4 max-w-xs text-sm text-mute">
               {BRANDING.description}
             </p>
-            <div className="mt-6 flex gap-2">
-              {SOCIAL_CONTACT.map((contact, i) => (
-                <a
-                  key={i}
-                  href={contact.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={contact.name}
-                  className="flex h-10 w-10 items-center justify-center rounded-pill bg-cloud text-ink transition-colors hover:bg-ink hover:text-canvas"
-                >
-                  <contact.icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
+            {profiles.length > 0 && (
+              <div className="mt-6 flex gap-2">
+                {profiles.map((contact) => (
+                  <a
+                    key={contact.field}
+                    href={details[contact.field]}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={contact.name}
+                    className="flex h-10 w-10 items-center justify-center rounded-pill bg-cloud text-ink transition-colors hover:bg-ink hover:text-canvas"
+                  >
+                    <contact.icon className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {COLS.map((col) => (
