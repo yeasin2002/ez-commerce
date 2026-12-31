@@ -90,10 +90,10 @@ const API_DHAKA = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function api<T = any>(
   route: string,
-  options: { token?: string; body?: unknown } = {},
+  options: { token?: string; body?: unknown; method?: string } = {},
 ): Promise<T> {
   const response = await fetch(`${BACKEND}${route}`, {
-    method: options.body === undefined ? "GET" : "POST",
+    method: options.method ?? (options.body === undefined ? "GET" : "POST"),
     headers: {
       "content-type": "application/json",
       "x-publishable-api-key": PUBLISHABLE_KEY,

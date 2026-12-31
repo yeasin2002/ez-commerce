@@ -29,10 +29,7 @@ export function mapStoreProductToProduct(
     description: product.description || undefined,
     images:
       (product.images?.map((img) => img.url).filter(Boolean) as string[]) || [],
-    soldCount:
-      (product.metadata?.sold_count as number) ||
-      (product.metadata?.soldCount as number) ||
-      0,
+    soldCount: (product.metadata?.sold_count as number | undefined) ?? 0,
     variantId: getQuickAddVariant(product)?.id,
   };
 }

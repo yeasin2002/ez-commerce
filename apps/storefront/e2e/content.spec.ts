@@ -1,4 +1,4 @@
-import { expect, test, uniqueEmail } from "./helpers";
+import { api, expect, test, uniqueEmail } from "./helpers";
 
 const SOCIAL = ["Facebook", "Instagram", "Twitter", "Youtube"];
 const BARE_PROFILE =
@@ -84,4 +84,37 @@ test("the contact form checks its fields and hides the bot field", async ({
   ).toBeVisible();
   await expect(page.locator("#website")).not.toBeInViewport();
   await expect(page.locator("#website")).toHaveAttribute("tabindex", "-1");
+});
+
+// Editing needs an admin. Set both variables to a test admin to run this.
+test("a change in the admin shows up in the store", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
+  test.skip(!email || !password, "Needs E2E_ADMIN_EMAIL and _PASSWORD");
+  const { token } = await api("/auth/user/emailpass", {
+    body: { email, password },
+  });
+  const route = "/admin/store-content";
+  const { store_content, edited } = await api(route, { token });
+  const { hero } = store_content;
+  const eyebrow = `Edited ${Date.now()}`;
+  const shown = page.getByRole("main").getByText(eyebrow);
+  // The store keeps the content for a minute
+  const waitForStore = (count: number) =>
+    expect(async () => {
+      await page.goto("/bd");
+      await expect(shown).toHaveCount(count, { timeout: 1000 });
+    }).toPass({ timeout: 90_000 });
+
+  try {
+    await api(`${route}/hero`, { token, body: { ...hero, eyebrow } });
+    await waitForStore(1);
+  } finally {
+    // The defaults are not saved, so they come back by deleting
+    await (edited.includes("hero")
+      ? api(`${route}/hero`, { token, body: hero })
+      : api(`${route}/hero`, { token, method: "DELETE" }));
+  }
+  expect(await api(route, { token })).toEqual({ store_content, edited });
+  await waitForStore(0);
 });
