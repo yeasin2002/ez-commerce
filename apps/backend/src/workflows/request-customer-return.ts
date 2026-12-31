@@ -17,7 +17,7 @@ import {
 import {
   getReturnableFulfillments,
   getReturnableItems,
-  RETURN_WINDOW_DAYS,
+  getReturnRefusal,
   SELF_SERVICE_ORDER_FIELDS,
   SelfServiceOrder,
 } from "../utils/order-self-service";
@@ -39,16 +39,12 @@ type ValidateReturnInput = {
 const validateReturnStep = createStep(
   "validate-customer-return",
   async ({ order, items }: ValidateReturnInput) => {
+    const refusal = getReturnRefusal(order);
+    if (refusal) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, refusal);
+
     const returnable = new Map(
       getReturnableItems(order).map(({ id, quantity }) => [id, quantity])
     );
-
-    if (!returnable.size) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        `This order has nothing to return. You can return items within ${RETURN_WINDOW_DAYS} days of delivery.`
-      );
-    }
     if (items.some(({ id, quantity }) => quantity > (returnable.get(id) ?? 0))) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,

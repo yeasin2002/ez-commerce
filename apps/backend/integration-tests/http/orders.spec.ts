@@ -4,10 +4,12 @@ import {
   cancelOrderWorkflow,
   createOrderFulfillmentWorkflow,
   createOrderShipmentWorkflow,
+  deleteReturnReasonsWorkflow,
   markOrderFulfillmentAsDeliveredWorkflow,
 } from "@medusajs/medusa/core-flows";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import updateSoldCounts from "../../src/jobs/update-sold-counts";
+import addReturnReasons from "../../src/migration-scripts/add-return-reasons";
 import seed from "../../src/migration-scripts/initial-data-seed";
 
 jest.setTimeout(240 * 1000);
@@ -267,8 +269,9 @@ medusaIntegrationTestRunner({
     describe("cancelling an order", () => {
       const cancel = (orderId: string, token?: string, body = {}) =>
         post(`/store/customers/me/orders/${orderId}/cancel`, body, token);
-      const canCancel = async (orderId: string, token: string) =>
-        (await get(`/store/customers/me/orders/${orderId}/self-service`, token)).data.can_cancel;
+      const getRefusal = async (orderId: string, token: string) =>
+        (await get(`/store/customers/me/orders/${orderId}/self-service`, token)).data
+          .cancel_refusal;
       const getStatus = async (orderId: string) =>
         (await query("order", ["status"], { id: orderId }))[0].status;
       const getReserved = async () => {
@@ -296,7 +299,7 @@ medusaIntegrationTestRunner({
         const before = await getReserved();
         const { id } = await createOrder({ token, quantity: 3 });
         expect(await getReserved()).toBe(before + 3);
-        expect(await canCancel(id, token)).toBe(true);
+        expect(await getRefusal(id, token)).toBeNull();
 
         const res = await cancel(id, token, { reason: "Ordered twice" });
 
@@ -309,7 +312,7 @@ medusaIntegrationTestRunner({
           metadata: { cancellation_reason: "Ordered twice" },
         });
         expect(await getReserved()).toBe(before);
-        expect(await canCancel(id, token)).toBe(false);
+        expect(await getRefusal(id, token)).toBe("This order is already cancelled.");
 
         const again = await cancel(id, token);
         expect(again.status).toBe(400);
@@ -345,7 +348,7 @@ medusaIntegrationTestRunner({
         const { id } = await createOrder({ token });
         const fulfillment = await pack(id);
 
-        expect(await canCancel(id, token)).toBe(false);
+        expect(await getRefusal(id, token)).toContain("already packed");
         const refused = await cancel(id, token);
         expect(refused.status).toBe(400);
         expect(refused.data.message).toContain("already packed");
@@ -362,7 +365,7 @@ medusaIntegrationTestRunner({
         const { id } = await createOrder({ token });
         await pay(id, "pp_system_default");
 
-        expect(await canCancel(id, token)).toBe(false);
+        expect(await getRefusal(id, token)).toContain("can't be cancelled here");
         expect((await cancel(id, token)).status).toBe(400);
         expect(await getStatus(id)).toBe("pending");
       });
@@ -450,7 +453,8 @@ medusaIntegrationTestRunner({
           ],
         });
         expect(await getSelfService(id, token)).toMatchObject({
-          can_cancel: false,
+          cancel_refusal: expect.stringContaining("already packed"),
+          return_refusal: null,
           returnable_items: [{ id: item.id, quantity: 1 }],
           returns: [
             {
@@ -463,6 +467,24 @@ medusaIntegrationTestRunner({
 
         const twice = await requestReturn(id, token, { items: [{ id: item.id, quantity: 2 }] });
         expect(twice.status).toBe(400);
+      });
+
+      it("gives a store seeded earlier its return reasons, once", async () => {
+        const container = getContainer();
+        const getReasons = () => query("return_reason", ["id", "value"], {});
+        const seeded = await getReasons();
+        expect(seeded).toHaveLength(4);
+        await addReturnReasons({ container });
+        expect(await getReasons()).toEqual(seeded);
+
+        await deleteReturnReasonsWorkflow(container).run({
+          input: { ids: seeded.map(({ id }) => id) },
+        });
+        await addReturnReasons({ container });
+        await addReturnReasons({ container });
+        expect((await getReasons()).map(({ value }) => value).sort()).toEqual(
+          seeded.map(({ value }) => value).sort()
+        );
       });
 
       it("accepts one of two identical requests sent at the same time", async () => {

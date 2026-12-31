@@ -13,7 +13,6 @@ import {
   createProductOptionsWorkflow,
   createProductsWorkflow,
   createRegionsWorkflow,
-  createReturnReasonsWorkflow,
   createSalesChannelsWorkflow,
   createServiceZonesWorkflow,
   createShippingOptionsWorkflow,
@@ -24,6 +23,7 @@ import {
   linkSalesChannelsToStockLocationWorkflow,
   updateServiceZonesWorkflow,
 } from "@medusajs/medusa/core-flows";
+import addReturnReasons from "./add-return-reasons";
 
 // ISO 3166-2 codes of the 64 districts. Medusa compares them to
 // shipping_address.province with an exact, case-sensitive match.
@@ -1374,23 +1374,7 @@ export default async function initial_data_seed({
 
   // 12. Reasons customers choose from when they ask for a return
   logger.info("12. Checking Return Reasons...");
-  const { data: existingReturnReasons } = await query.graph({
-    entity: "return_reason",
-    fields: ["id"],
-  });
-  if (existingReturnReasons.length === 0) {
-    await createReturnReasonsWorkflow(container).run({
-      input: {
-        data: [
-          { value: "does_not_fit", label: "Doesn't fit" },
-          { value: "damaged", label: "Damaged or faulty" },
-          { value: "wrong_item", label: "Not what I ordered" },
-          { value: "changed_mind", label: "Changed my mind" },
-        ],
-      },
-    });
-    logger.info("✅ Created return reasons.");
-  }
+  await addReturnReasons({ container });
 
   logger.info("🎉 Bangladesh & Global Jersey Store Seed COMPLETED SUCCESSFULLY!");
 }

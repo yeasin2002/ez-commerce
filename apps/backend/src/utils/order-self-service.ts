@@ -64,11 +64,20 @@ const canUndoPayments = (order: SelfServiceOrder) =>
     return isCash ? !captures?.length : !!captures?.length;
   });
 
-export const isPackedOrShipped = (order: SelfServiceOrder) =>
+const isPackedOrShipped = (order: SelfServiceOrder) =>
   (order.fulfillments ?? []).some(({ canceled_at }) => !canceled_at);
 
-export const canCancelOrder = (order: SelfServiceOrder) =>
-  order.status === "pending" && !isPackedOrShipped(order) && canUndoPayments(order);
+/** Why the customer can't cancel this order, or null when they can */
+export const getCancelRefusal = (order: SelfServiceOrder) => {
+  if (order.status === "canceled") return "This order is already cancelled.";
+  if (isPackedOrShipped(order)) {
+    return "This order is already packed, so it can't be cancelled here. Please contact us.";
+  }
+  if (order.status !== "pending" || !canUndoPayments(order)) {
+    return "This order can't be cancelled here. Please contact us.";
+  }
+  return null;
+};
 
 /** Money received for a cancelled order, split into what went back and what didn't yet. */
 export const getRefund = (order: SelfServiceOrder) => {
@@ -106,4 +115,16 @@ export const getReturnableItems = (order: SelfServiceOrder, now = Date.now()) =>
       return { id, quantity: Math.min(deliveredInTime, stillWithCustomer) };
     })
     .filter(({ quantity }) => quantity > 0);
+};
+
+/** Why the customer can't return anything from this order, or null when they can */
+export const getReturnRefusal = (order: SelfServiceOrder, now = Date.now()) => {
+  if (getReturnableItems(order, now).length) return null;
+  if (order.status === "canceled") return "This order is cancelled.";
+  if (!order.items.some(({ detail }) => Number(detail.delivered_quantity) > 0)) {
+    return `You can return items within ${RETURN_WINDOW_DAYS} days of delivery.`;
+  }
+  return getReturnableFulfillments(order, now).length
+    ? "Every delivered item is already part of a return."
+    : `Items can be returned within ${RETURN_WINDOW_DAYS} days of delivery. That time has passed.`;
 };

@@ -15,9 +15,8 @@ import {
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows";
 import {
-  canCancelOrder,
+  getCancelRefusal,
   getRefund,
-  isPackedOrShipped,
   SELF_SERVICE_ORDER_FIELDS,
   SelfServiceOrder,
 } from "../utils/order-self-service";
@@ -41,15 +40,10 @@ export const validateCustomerOrderStep = createStep(
 const validateCancellationStep = createStep(
   "validate-order-cancellation",
   async ({ order }: { order: SelfServiceOrder }) => {
-    if (canCancelOrder(order)) return new StepResponse(void 0);
+    const refusal = getCancelRefusal(order);
+    if (!refusal) return new StepResponse(void 0);
 
-    const reason =
-      order.status === "canceled"
-        ? "This order is already cancelled."
-        : isPackedOrShipped(order)
-          ? "This order is already packed, so it can't be cancelled here. Please contact us."
-          : "This order can't be cancelled here. Please contact us.";
-    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, reason);
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, refusal);
   }
 );
 

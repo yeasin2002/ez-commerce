@@ -1,7 +1,8 @@
 import {
-  canCancelOrder,
+  getCancelRefusal,
   getRefund,
   getReturnableItems,
+  getReturnRefusal,
   SelfServiceOrder,
 } from "../order-self-service";
 import { normalizePhone } from "../phone";
@@ -47,22 +48,24 @@ const delivery = (delivered_at: Date | null, quantity: number) => ({
   items: [{ line_item_id: "item_1", quantity }],
 });
 
-describe("canCancelOrder", () => {
+describe("getCancelRefusal", () => {
   it.each([
-    ["an unpaid cash order", { payment_collections: payment(COD) }, true],
-    ["a paid online order", { payment_collections: payment(ONLINE, 100) }, true],
+    ["an unpaid cash order", { payment_collections: payment(COD) }, null],
+    ["a paid online order", { payment_collections: payment(ONLINE, 100) }, null],
     // Medusa would record a refund that nobody receives
-    ["cash the store already received", { payment_collections: payment(COD, 100) }, false],
-    ["an online payment still on hold", { payment_collections: payment(ONLINE) }, false],
-    ["a cancelled order", { status: "canceled" }, false],
-    ["a packed order", { fulfillments: [delivery(null, 1)] }, false],
+    ["cash the store already received", { payment_collections: payment(COD, 100) }, "can't be cancelled here"],
+    ["an online payment still on hold", { payment_collections: payment(ONLINE) }, "can't be cancelled here"],
+    ["a cancelled order", { status: "canceled" }, "already cancelled"],
+    ["a packed order", { fulfillments: [delivery(null, 1)] }, "already packed"],
     [
       "an order whose package was cancelled",
       { fulfillments: [{ ...delivery(null, 1), canceled_at: daysAgo(1) }] },
-      true,
+      null,
     ],
   ])("%s", (_, data, expected) => {
-    expect(canCancelOrder(createOrder(data))).toBe(expected);
+    const refusal = getCancelRefusal(createOrder(data));
+    if (expected) expect(refusal).toContain(expected);
+    else expect(refusal).toBeNull();
   });
 });
 
@@ -102,6 +105,19 @@ describe("getReturnableItems", () => {
     const fulfillments = [delivery(daysAgo(1), 3)];
     expect(returnable({ items: [item(3, 1, 1)], fulfillments })).toBe(1);
     expect(returnable({ items: [item(3, 3)], fulfillments })).toBe(0);
+  });
+});
+
+describe("getReturnRefusal", () => {
+  it.each([
+    ["delivered items", [item(1)], [delivery(daysAgo(1), 1)], null],
+    ["nothing delivered yet", [item(0)], [delivery(null, 1)], "within 30 days of delivery"],
+    ["delivered too long ago", [item(1)], [delivery(daysAgo(31), 1)], "That time has passed"],
+    ["everything already in a return", [item(1, 1)], [delivery(daysAgo(1), 1)], "already part of a return"],
+  ])("%s", (_, items, fulfillments, expected) => {
+    const refusal = getReturnRefusal(createOrder({ items, fulfillments }), NOW);
+    if (expected) expect(refusal).toContain(expected);
+    else expect(refusal).toBeNull();
   });
 });
 

@@ -1,9 +1,10 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import {
-  canCancelOrder,
+  getCancelRefusal,
   getRefund,
   getReturnableItems,
+  getReturnRefusal,
   SELF_SERVICE_ORDER_FIELDS,
   SelfServiceOrder,
 } from "../../../../../../../utils/order-self-service";
@@ -44,9 +45,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   });
 
   return res.status(200).json({
-    can_cancel: canCancelOrder(order),
+    cancel_refusal: getCancelRefusal(order),
     refund: getRefund(order),
     returnable_items: getReturnableItems(order),
+    return_refusal: getReturnRefusal(order),
     returns,
   });
 }
