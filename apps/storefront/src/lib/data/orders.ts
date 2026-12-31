@@ -92,7 +92,7 @@ export const retrieveOrder = async (id: string) => {
       method: "GET",
       query: {
         fields:
-          "*payment_collections.payments,*items,*items.metadata,*items.variant,*items.product",
+          "+payment_status,*payment_collections.payments,*items,*items.metadata,*items.variant,*items.product",
       },
       headers,
       // Order status changes in the admin, so it is always read fresh.
@@ -121,7 +121,8 @@ export const listOrders = async (
         limit,
         offset,
         order: "-created_at",
-        fields: "*items,+items.metadata,*items.variant,*items.product",
+        fields:
+          "*items,+items.metadata,*items.variant,*items.product,*payment_collections.payments",
         ...filters,
       },
       headers,

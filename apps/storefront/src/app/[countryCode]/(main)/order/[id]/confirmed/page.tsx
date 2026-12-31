@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import { getPaymentStatus } from "@/feature/account/order-status";
 import { AddressLines, MASKED } from "@/feature/checkout/AddressLines";
 import { LineItems } from "@/feature/checkout/LineItems";
 import { DetailBlock } from "@/feature/checkout/ReviewStep";
 import { stepButtonClass } from "@/feature/checkout/StepCard";
-import { PAYMENT_LABELS } from "@/feature/checkout/steps";
 import { Totals } from "@/feature/checkout/Totals";
 import { retrieveOrder } from "@lib/data/orders";
 import { convertToLocale } from "@lib/util/money";
+import {
+  getOrderProvider,
+  isOnlinePayment,
+  PAYMENT_LABELS,
+} from "@lib/util/payment";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -28,7 +33,7 @@ export default async function OrderConfirmedPage({
     notFound();
   }
 
-  const providerId = order.payment_collections?.[0]?.payments?.[0]?.provider_id;
+  const providerId = getOrderProvider(order);
   const isCanceled = order.status === "canceled";
 
   return (
@@ -72,9 +77,16 @@ export default async function OrderConfirmedPage({
         </DetailBlock>
         <DetailBlock title="Payment method">
           <p className="font-bold text-ink">
-            {PAYMENT_LABELS[providerId ?? "pp_system_default"]}
+            {PAYMENT_LABELS[providerId]}
           </p>
-          {!isCanceled && (
+          {!isCanceled && isOnlinePayment(providerId) && (
+            <p>
+              {order.payment_status === "authorized"
+                ? "We received your payment and are checking it. We prepare your order after that."
+                : getPaymentStatus(order).label}
+            </p>
+          )}
+          {!isCanceled && !isOnlinePayment(providerId) && (
             <p>
               Amount due on delivery:{" "}
               {convertToLocale({

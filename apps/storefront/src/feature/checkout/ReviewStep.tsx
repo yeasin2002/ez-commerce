@@ -1,10 +1,10 @@
 import { convertToLocale } from "@lib/util/money";
+import { isOnlinePayment, PAYMENT_LABELS } from "@lib/util/payment";
 import { HttpTypes } from "@medusajs/types";
 import React from "react";
 import { AddressLines } from "./AddressLines";
 import { LineItems } from "./LineItems";
 import { PlaceOrderButton } from "./PlaceOrderButton";
-import { PAYMENT_LABELS } from "./steps";
 
 export const DetailBlock = ({
   title,
@@ -38,6 +38,7 @@ export function ReviewStep({
     amount: cart.total,
     currency_code: cart.currency_code,
   });
+  const isOnline = isOnlinePayment(providerId);
 
   return (
     <div className="space-y-6">
@@ -57,13 +58,16 @@ export function ReviewStep({
         </DetailBlock>
         <DetailBlock title="Payment method">
           <p className="font-bold text-ink">{PAYMENT_LABELS[providerId]}</p>
-          <p>Amount due on delivery: {total}</p>
+          <p>
+            {isOnline ? "Amount to pay now" : "Amount due on delivery"}: {total}
+          </p>
         </DetailBlock>
       </div>
 
       <PlaceOrderButton
         countryCode={countryCode}
-        label={`Place order · ${total}`}
+        isOnline={isOnline}
+        label={isOnline ? `Pay online · ${total}` : `Place order · ${total}`}
       />
     </div>
   );

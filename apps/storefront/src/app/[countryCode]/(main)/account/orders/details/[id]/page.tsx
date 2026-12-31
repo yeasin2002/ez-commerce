@@ -17,6 +17,7 @@ import {
   listReturnReasons,
   type OrderDetails,
 } from "@/lib/data/orders";
+import { getOrderProvider, PAYMENT_LABELS } from "@lib/util/payment";
 import { IconArrowLeft } from "@tabler/icons-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -44,6 +45,7 @@ const ORDER_FIELDS = [
   "*shipping_methods",
   "*fulfillments",
   "*fulfillments.labels",
+  "*payment_collections.payments",
 ].join(",");
 
 export default async function OrderDetailsPage({ params }: PageProps) {
@@ -132,7 +134,7 @@ export default async function OrderDetailsPage({ params }: PageProps) {
               </h4>
               <div className="text-xs text-ink/80 dark:text-canvas/80 font-sans leading-relaxed space-y-1.5">
                 <p className="font-bold text-ink dark:text-canvas">
-                  Cash on Delivery
+                  {PAYMENT_LABELS[getOrderProvider(order)]}
                 </p>
                 <StatusBadge {...payment} />
               </div>

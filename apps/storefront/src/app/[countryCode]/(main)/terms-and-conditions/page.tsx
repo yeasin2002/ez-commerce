@@ -50,7 +50,10 @@ export default async function TermsPage({
       </p>
       <p>
         We accept Cash on Delivery: you pay in cash when your order is
-        delivered.
+        delivered. If online payment is shown at checkout, you can also pay in
+        advance on the page of SSLCommerz. We place your order once the payment
+        is confirmed. If we can&apos;t place it, for example because an item
+        sold out, we send your money back.
       </p>
       <p>
         If you have a promo code, enter it in your cart. The discount shows in

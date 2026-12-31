@@ -2,25 +2,37 @@
 
 import { Button } from "@/components/ui/button";
 import { selectPaymentProvider } from "@lib/data/cart";
+import {
+  canPayOnline,
+  isOnlinePayment,
+  PAYMENT_LABELS,
+} from "@lib/util/payment";
 import { HttpTypes } from "@medusajs/types";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { StepError, stepButtonClass } from "./StepCard";
-import { PAYMENT_LABELS } from "./steps";
 
 interface PaymentStepProps {
+  cart: HttpTypes.StoreCart;
   providers: HttpTypes.StorePaymentProvider[] | null;
   selectedId?: string;
   onSaved: () => void;
 }
 
 export function PaymentStep({
+  cart,
   providers,
   selectedId,
   onSaved,
 }: PaymentStepProps) {
   const router = useRouter();
-  const available = providers?.filter(({ id }) => id in PAYMENT_LABELS) ?? [];
+  const available = (providers ?? [])
+    .filter(
+      ({ id }) =>
+        id in PAYMENT_LABELS && (!isOnlinePayment(id) || canPayOnline(cart)),
+    )
+    // Cash on Delivery stays the first choice
+    .sort((a, b) => +isOnlinePayment(a.id) - +isOnlinePayment(b.id));
   const [providerId, setProviderId] = useState(selectedId ?? available[0]?.id);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -82,7 +94,9 @@ export function PaymentStep({
                 {PAYMENT_LABELS[id]}
               </span>
               <span className="block text-[11px] text-mute mt-0.5">
-                Pay in cash when your order is delivered.
+                {isOnlinePayment(id)
+                  ? "Pay now with bKash, Nagad, Rocket or a card. You go to the secure page of SSLCommerz."
+                  : "Pay in cash when your order is delivered."}
               </span>
             </span>
           </label>

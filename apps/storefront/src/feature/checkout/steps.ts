@@ -1,10 +1,6 @@
 import { HttpTypes } from "@medusajs/types";
+import { PAYMENT_LABELS } from "@lib/util/payment";
 import { hasCompleteAddress } from "./schema";
-
-// Payment providers customers can use, with the name shown to them.
-export const PAYMENT_LABELS: Record<string, string> = {
-  pp_system_default: "Cash on Delivery",
-};
 
 export const getSelectedDelivery = (
   cart: HttpTypes.StoreCart,

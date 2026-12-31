@@ -185,6 +185,7 @@ export function Checkout({
 
           <StepCard title="Payment Method" {...stepProps(3)}>
             <PaymentStep
+              cart={cart}
               providers={providers}
               selectedId={providerId}
               onSaved={goToNextStep}

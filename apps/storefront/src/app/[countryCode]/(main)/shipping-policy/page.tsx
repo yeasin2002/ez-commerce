@@ -68,7 +68,8 @@ export default async function ShippingPolicyPage({
       <h2>Paying for your delivery</h2>
       <p>
         We add the delivery charge to your order total. With Cash on Delivery,
-        you pay the whole amount in cash when your order arrives.
+        you pay the whole amount in cash when your order arrives. If you paid
+        online, there is nothing left to pay to the courier.
       </p>
 
       <h2>Following your order</h2>

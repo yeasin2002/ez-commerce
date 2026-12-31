@@ -7,8 +7,9 @@ import {
   type AddressForm,
   type CheckoutForm,
 } from "@/feature/checkout/schema";
-import { getCheckoutStep, PAYMENT_LABELS } from "@/feature/checkout/steps";
+import { getCheckoutStep, getSelectedProvider } from "@/feature/checkout/steps";
 import medusaError from "@lib/util/medusa-error";
+import { isOnlinePayment, PAYMENT_LABELS } from "@lib/util/payment";
 import { FetchError } from "@medusajs/js-sdk";
 import { HttpTypes } from "@medusajs/types";
 import { updateTag } from "next/cache";
@@ -483,6 +484,132 @@ async function describeStockProblem(cart: HttpTypes.StoreCart) {
     : null;
 }
 
+/** Why this cart can't be ordered yet, or null. The page refreshes to show the step to fix. */
+async function findCheckoutProblem(cart: CartWithCustomer, isOnline: boolean) {
+  if (cart.customer?.has_account && !(await retrieveCustomer())) {
+    // The refreshed page asks to sign in or continue as a guest.
+    updateTag(await getCacheTag("carts"));
+    return "Your session has expired.";
+  }
+
+  const options = await listCartShippingMethods(cart.id);
+  const providerId = getSelectedProvider(cart);
+  if (
+    getCheckoutStep(cart, options) < 4 ||
+    isOnlinePayment(providerId) !== isOnline
+  ) {
+    updateTag(await getCacheTag("carts"));
+    return "Your checkout details changed. Please review them again.";
+  }
+  return null;
+}
+
+/** Forgets the cart that became this order and opens the confirmation page. */
+async function showOrder(countryCode: string, orderId: string): Promise<never> {
+  await forgetOrderedCart();
+  redirect(`/${countryCode}/order/${orderId}/confirmed`);
+}
+
+async function forgetOrderedCart() {
+  await removeCartId();
+  updateTag(await getCacheTag("carts"));
+  updateTag(await getCacheTag("orders"));
+  updateTag(await getCacheTag("customers"));
+}
+
+/**
+ * Opens a payment page for the current cart. The order is placed once the payment is confirmed.
+ * Redirects to the order when the cart turns out to be paid already.
+ */
+export async function payOnline(
+  countryCode: string,
+): Promise<
+  { success: true; paymentUrl: string } | { success: false; error: string }
+> {
+  let orderId: string;
+
+  try {
+    const cart = await retrieveCart();
+    if (!cart) return { success: false, error: CART_MISSING };
+
+    if (!cart.completed_at) {
+      const problem =
+        (await findCheckoutProblem(cart, true)) ??
+        // Better to find out now than after the payment
+        (await describeStockProblem(cart));
+      if (problem) return { success: false, error: problem };
+    }
+
+    const result = await sdk.client.fetch<{
+      order_id: string | null;
+      redirect_url: string | null;
+    }>(`/store/carts/${cart.id}/online-payment`, {
+      method: "POST",
+      body: { country_code: countryCode },
+      headers: { ...(await getAuthHeaders()) },
+    });
+    if (!result.order_id) {
+      return { success: true, paymentUrl: result.redirect_url! };
+    }
+    orderId = result.order_id;
+  } catch (error) {
+    return failure(error);
+  }
+
+  return showOrder(countryCode, orderId);
+}
+
+export type PaymentResult =
+  | { status: "completed"; orderId: string }
+  | {
+      status:
+        "waiting" | "failed" | "refund" | "refunded" | "unknown" | "error";
+    };
+
+/** Asks the backend, which asks the payment gateway, what became of a payment. */
+export async function confirmOnlinePayment(
+  paymentId: string,
+  wasStopped: boolean,
+): Promise<PaymentResult> {
+  let result: {
+    status: string;
+    order_id: string | null;
+    gateway_status: string;
+  };
+  try {
+    result = await sdk.client.fetch(
+      `/store/online-payments/${encodeURIComponent(paymentId)}/confirm`,
+      { method: "POST", cache: "no-store" },
+    );
+  } catch (error) {
+    if (error instanceof FetchError && error.status === 404) {
+      return { status: "unknown" };
+    }
+    console.error("[Checkout]", error);
+    return { status: "error" };
+  }
+
+  const { status, order_id, gateway_status } = result;
+  if (status === "completed" && order_id) {
+    // The browser may have another cart by now
+    const cart = await retrieveCart(undefined, "id,completed_at").catch(
+      () => null,
+    );
+    if (cart?.completed_at) await forgetOrderedCart();
+    return { status, orderId: order_id };
+  }
+  if (status === "needs_refund") return { status: "refund" };
+  if (status === "refunded") return { status };
+  if (
+    status !== "paid" &&
+    (gateway_status === "failed" ||
+      (gateway_status === "unknown" && wasStopped))
+  ) {
+    return { status: "failed" };
+  }
+  return { status: "waiting" };
+}
+
 /**
  * Places the order for the current cart and redirects to its confirmation page.
  * Completing the same cart again returns the same order, so a retry is safe.
@@ -502,21 +629,8 @@ export async function placeOrder(
     if (!cart) return { success: false, error: CART_MISSING };
 
     if (!cart.completed_at) {
-      if (cart.customer?.has_account && !(await retrieveCustomer())) {
-        // Refreshes the page, which then asks to sign in or continue as a guest.
-        updateTag(await getCacheTag("carts"));
-        return { success: false, error: "Your session has expired." };
-      }
-
-      const options = await listCartShippingMethods(cartId);
-      if (getCheckoutStep(cart, options) < 4) {
-        // Refreshes the page, which reopens the step that needs attention.
-        updateTag(await getCacheTag("carts"));
-        return {
-          success: false,
-          error: "Your checkout details changed. Please review them again.",
-        };
-      }
+      const problem = await findCheckoutProblem(cart, false);
+      if (problem) return { success: false, error: problem };
     }
 
     const result = await sdk.store.cart.complete(
@@ -540,12 +654,7 @@ export async function placeOrder(
     return failure(error);
   }
 
-  await removeCartId();
-  updateTag(await getCacheTag("carts"));
-  updateTag(await getCacheTag("orders"));
-  updateTag(await getCacheTag("customers"));
-
-  redirect(`/${countryCode}/order/${orderId}/confirmed`);
+  return showOrder(countryCode, orderId);
 }
 
 /**
