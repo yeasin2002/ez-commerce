@@ -122,7 +122,7 @@ src/
 ## Monorepo
 - **Package manager**: pnpm v11 with workspaces
 - **Build orchestration**: Turborepo v2
-- **Node requirement**: v20+
+- **Node requirement**: v22.22+
 
 ## Apps
 | App | Purpose |
@@ -132,7 +132,7 @@ src/
 | `apps/storefront-template` | Reference/template storefront (do not modify directly) |
 
 ## Backend (`@dtc/backend`)
-- **Framework**: Medusa v2 (`@medusajs/medusa` 2.17.x)
+- **Framework**: Medusa v2 (`@medusajs/medusa` 2.25.x)
 - **Language**: TypeScript, compiled with SWC
 - **Database**: PostgreSQL (v15+)
 - **Testing**: Jest with `@medusajs/test-utils`
@@ -140,7 +140,7 @@ src/
 - **Config**: `medusa-config.ts` at the app root
 
 ## Storefront (`storefront`)
-- **Framework**: Next.js 16 (App Router)
+- **Framework**: Next.js 16.4 (App Router)
 - **Language**: TypeScript (strict mode)
 - **Styling**: Tailwind CSS v4 + `tailwind-merge` + `clsx` (via `cn()` utility)
 - **UI components**: shadcn/ui pattern with `class-variance-authority` + `radix-ui`

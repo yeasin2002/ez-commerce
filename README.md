@@ -19,8 +19,8 @@ EZ Commerce follows a strict editorial identity:
 | Layer | Technologies |
 |---|---|
 | **Monorepo** | Turborepo v2, pnpm v11 Workspaces |
-| **Storefront App** | Next.js 16 (App Router), React 19, Tailwind CSS v4, Lucide & Tabler Icons, Radix UI |
-| **Headless Backend** | Medusa v2 (2.17.x), Medusa Dashboard, Medusa Admin SDK |
+| **Storefront App** | Next.js 16.4 (App Router), React 19, Tailwind CSS v4, Lucide & Tabler Icons, Radix UI |
+| **Headless Backend** | Medusa v2 (2.25.x), Medusa Dashboard, Medusa Admin SDK |
 | **Database** | PostgreSQL v15+ |
 | **Integrations** | Cash on Delivery (COD), Stripe planned |
 
@@ -75,7 +75,7 @@ ez-commerce/
 
 ### Prerequisites
 Make sure you have the following installed locally:
-- **Node.js** >= 20
+- **Node.js** >= 22.22
 - **pnpm** >= 11
 - **PostgreSQL** >= 15 (Make sure a PostgreSQL database instance is running)
 

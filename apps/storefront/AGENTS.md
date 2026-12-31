@@ -151,7 +151,7 @@ apps/storefront/
 # Tech Stack
 
 ## Core Technologies
-- **Framework**: Next.js 16.2.x (App Router)
+- **Framework**: Next.js 16.4.x (App Router)
 - **React**: React 19.2.x
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/postcss`, `tw-animate-css`)
@@ -162,7 +162,7 @@ apps/storefront/
 - **Payments**: Stripe (`@stripe/react-stripe-js`, `@stripe/stripe-js`)
 
 ## Backend & Commerce
-- **Commerce Engine**: Medusa v2 (`@medusajs/js-sdk` 2.17.2, `@medusajs/types` 2.17.2)
+- **Commerce Engine**: Medusa v2 (`@medusajs/js-sdk` 2.25.8, `@medusajs/types` 2.25.8)
 - **Backend URL**: `http://localhost:9000` (default)
 - **Storefront Dev Port**: `http://localhost:8000` (`--port 8000`)
 

@@ -98,13 +98,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 ## Runtime & Language
 
-- **Node.js** >= 20
+- **Node.js** >= 22.22
 - **TypeScript** 5.x — strict null checks enabled, ES2021 target, Node16 module resolution
 - **TSX/JSX** via `react-jsx` transform (for admin UI extensions)
 
 ## Framework
 
-- **Medusa v2** (`@medusajs/medusa` 2.17.2) — core commerce framework
+- **Medusa v2** (`@medusajs/medusa` 2.25.8) — core commerce framework
 - **@medusajs/framework** — base utilities, HTTP types, container, query, workflows
 - **@medusajs/admin-sdk** — admin UI extension support
 
