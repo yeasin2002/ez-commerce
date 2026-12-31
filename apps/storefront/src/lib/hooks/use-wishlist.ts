@@ -1,5 +1,10 @@
 import { setWishlisted, syncWishlist } from "@lib/data/wishlist";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 
 export const WISHLIST_QUERY_KEY = ["wishlist"] as const;
@@ -48,6 +53,25 @@ const loadAccountWishlist = async () => {
   return accountIds;
 };
 
+/**
+ * Signs out without leaving the customer's list behind for the next person on this browser.
+ * Products that didn't reach the account yet, for example after a lost connection, move first.
+ */
+export const signOutWithWishlist = async (
+  queryClient: QueryClient,
+  signOut: () => Promise<void>,
+) => {
+  if (readBrowserIds().length > 0) await loadAccountWishlist().catch(() => {});
+  try {
+    await signOut();
+  } finally {
+    // A list that is still loading would come back after this
+    await queryClient.cancelQueries({ queryKey: WISHLIST_QUERY_KEY });
+    queryClient.setQueryData(WISHLIST_QUERY_KEY, null);
+    saveBrowserIds([]);
+  }
+};
+
 /** Saved product IDs: from the account when signed in, otherwise from this browser. */
 export function useWishlist() {
   const {
@@ -82,6 +106,8 @@ export function useWishlistItem(productId: string) {
   const { ids, isInAccount } = useWishlist();
 
   const change = useMutation({
+    // Without a connection it fails right away instead of waiting for one
+    networkMode: "always",
     mutationFn: async (isSaved: boolean) => {
       const accountIds = await setWishlisted(productId, isSaved);
       queryClient.setQueryData(WISHLIST_QUERY_KEY, accountIds);

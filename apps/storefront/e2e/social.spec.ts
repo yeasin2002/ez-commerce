@@ -16,9 +16,8 @@ import {
 const WISHLIST = "/store/customers/me/wishlist";
 
 const getProducts = async (count: number) =>
-  (
-    await api(`/store/products?fields=id,title,handle&order=id&limit=${count}`)
-  ).products as { id: string; title: string; handle: string }[];
+  (await api(`/store/products?fields=id,title,handle&order=id&limit=${count}`))
+    .products as { id: string; title: string; handle: string }[];
 
 const reviews = (page: Page) => page.getByRole("region", { name: "Reviews" });
 const heart = (page: Page) =>
@@ -38,6 +37,16 @@ const failServerActions = (page: Page) =>
   page.route("**/*", (route) =>
     route.request().headers()["next-action"] ? route.abort() : route.fallback(),
   );
+
+const logOut = async (page: Page) => {
+  await page.goto("/bd/account");
+  const menu = page.getByRole("button", { name: "Logout" });
+  if (!(await menu.isVisible())) {
+    await page.locator("[data-slot=sheet-trigger]").last().click();
+  }
+  await menu.click();
+  await page.waitForURL("/bd/login");
+};
 
 test.describe("wishlist", () => {
   test("a guest's list moves into the account once and stays there after logout @phone", async ({
@@ -66,16 +75,27 @@ test.describe("wishlist", () => {
     );
     expect(await browserList(page)).toBe("[]");
 
-    await page.goto("/bd/account");
-    const menu = page.getByRole("button", { name: "Logout" });
-    if (!(await menu.isVisible())) {
-      await page.locator("[data-slot=sheet-trigger]").last().click();
-    }
-    await menu.click();
-    await page.waitForURL("/bd/login");
+    await logOut(page);
     await page.goto("/bd/wishlist");
     await expect(page.getByText("Your wishlist is empty")).toBeVisible();
     expect(await accountList(customer)).toHaveLength(2);
+  });
+
+  test("products that didn't reach the account yet move there on logout", async ({
+    page,
+  }) => {
+    const customer = await createCustomer();
+    const [product] = await getProducts(1);
+    await signIn(page, customer.token);
+    await page.goto("/bd/account");
+    await page.evaluate(
+      (id) => localStorage.setItem("wishlist", JSON.stringify([id])),
+      product.id,
+    );
+
+    await logOut(page);
+    expect(await browserList(page)).toBe("[]");
+    expect(await accountList(customer)).toEqual([product.id]);
   });
 
   test("a signed-in customer can add and remove products", async ({ page }) => {
@@ -169,7 +189,9 @@ test.describe("reviews", () => {
       reviewCount: 2,
     });
     expect(getRating(null, 0)).toBeUndefined();
-    expect(getProductJsonLd(product, "bd", null).aggregateRating).toBeUndefined();
+    expect(
+      getProductJsonLd(product, "bd", null).aggregateRating,
+    ).toBeUndefined();
   });
 
   // Delivering an order and approving a review need an admin

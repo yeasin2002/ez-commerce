@@ -33,7 +33,11 @@ export default function WishlistPage({
           <p className="mb-6 text-sm text-mute">
             Your wishlist could not be loaded.
           </p>
-          <Button size="lg" className="rounded-full" onClick={() => (wishlist.isError ? wishlist.refetch() : refetch())}>
+          <Button
+            size="lg"
+            className="rounded-full"
+            onClick={() => (wishlist.isError ? wishlist.refetch() : refetch())}
+          >
             Try again
           </Button>
         </div>
