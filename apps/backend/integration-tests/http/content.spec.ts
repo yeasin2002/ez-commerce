@@ -194,6 +194,26 @@ medusaIntegrationTestRunner({
       expect((await send("other@example.com")).status).toBe(200);
     });
 
+    it("limits the messages of one visitor, who can't pose as another", async () => {
+      let sent = 0;
+      // The proxy adds the last address. The first one is made up by the visitor.
+      const send = (ip: string) =>
+        api.post(
+          "/store/contact",
+          { ...MESSAGE, email: `visitor-${++sent}@example.com` },
+          {
+            validateStatus: () => true,
+            headers: {
+              "x-publishable-api-key": publishableKey,
+              "x-forwarded-for": `198.51.100.${sent}, ${ip}`,
+            },
+          }
+        );
+      for (let i = 0; i < 30; i++) expect((await send("203.0.113.1")).status).toBe(200);
+      expect((await send("203.0.113.1")).status).toBe(429);
+      expect((await send("203.0.113.2")).status).toBe(200);
+    });
+
     it("lists messages by status and resolves them", async () => {
       await post("/store/contact", { ...MESSAGE, email: "first@example.com" });
       await post("/store/contact", { ...MESSAGE, email: "second@example.com" });

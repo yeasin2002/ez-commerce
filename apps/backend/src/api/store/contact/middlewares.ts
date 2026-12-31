@@ -12,15 +12,22 @@ export const CreateContactMessageSchema = z.object({
 
 export type CreateContactMessageSchema = z.infer<typeof CreateContactMessageSchema>;
 
-const limitMessages = rateLimit({
+const limitByEmail = rateLimit({
   max: 5,
   getKeys: (req) => [(req as MedusaRequest<CreateContactMessageSchema>).validatedBody.email],
 });
+
+/**
+ * The form posts from the browser, so this is the visitor. Medusa trusts one proxy: `req.ip` is the
+ * address that proxy saw, whatever the visitor writes in X-Forwarded-For. Higher than the limit by
+ * email, because mobile networks share one address between many people.
+ */
+const limitByVisitor = rateLimit({ max: 30, getKeys: (req) => [req.ip] });
 
 export const contactStoreMiddlewares: MiddlewareRoute[] = [
   {
     matcher: "/store/contact",
     method: "POST",
-    middlewares: [validateAndTransformBody(CreateContactMessageSchema), limitMessages],
+    middlewares: [validateAndTransformBody(CreateContactMessageSchema), limitByEmail, limitByVisitor],
   },
 ];
