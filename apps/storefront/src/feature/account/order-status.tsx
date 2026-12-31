@@ -1,3 +1,4 @@
+import type { OrderReturn } from "@/lib/data/orders";
 import { cn } from "@/lib/utils";
 import { HttpTypes } from "@medusajs/types";
 
@@ -59,6 +60,16 @@ export function getPaymentStatus(order: OrderState): StatusDisplay {
         : { label: "Due on delivery", style: "amber" };
   }
 }
+
+const RETURN_STATUS: Record<OrderReturn["status"], StatusDisplay> = {
+  requested: { label: "Return requested", style: "amber" },
+  partially_received: { label: "Partly received", style: "blue" },
+  received: { label: "Return received", style: "green" },
+  canceled: { label: "Return cancelled", style: "gray" },
+};
+
+export const getReturnStatus = ({ status }: Pick<OrderReturn, "status">) =>
+  RETURN_STATUS[status];
 
 export function StatusBadge({ label, style }: StatusDisplay) {
   return (

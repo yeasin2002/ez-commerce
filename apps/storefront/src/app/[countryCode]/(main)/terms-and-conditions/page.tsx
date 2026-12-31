@@ -29,9 +29,11 @@ export default async function TermsPage({
         shows your order number. Keep it, because you need it if you contact us.
       </p>
       <p>
-        You can&apos;t change or cancel an order on the website. If you need to,{" "}
-        <Link href={`/${countryCode}/contact`}>contact us</Link> as soon as
-        possible.
+        If you ordered with an account, you can cancel under{" "}
+        <Link href={`/${countryCode}/account/orders`}>your orders</Link> until
+        we pack the order. To change an order, or to cancel one you placed as a
+        guest, <Link href={`/${countryCode}/contact`}>contact us</Link> as soon
+        as possible.
       </p>
 
       <h2>Stock</h2>

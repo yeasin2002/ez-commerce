@@ -77,6 +77,9 @@ export default async function ShippingPolicyPage({
         ordered with an account, you can see when your order is packed, shipped
         and delivered under{" "}
         <Link href={`/${countryCode}/account/orders`}>your orders</Link>.
+        Without an account, use{" "}
+        <Link href={`/${countryCode}/track-order`}>Track Order</Link> with your
+        order number and the email address or phone number you ordered with.
       </p>
       <p>
         If your order is late or you need to correct the address,{" "}

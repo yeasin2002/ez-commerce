@@ -30,9 +30,13 @@ export default async function ReturnPolicyPage({
       <h2>How to return an item</h2>
       <ol>
         <li>
-          <Link href={`/${countryCode}/contact`}>Contact us</Link> within the 30
-          days. Tell us your order number, which item you want to return, and
-          whether you want a swap or a refund.
+          If you ordered with an account, open the order under{" "}
+          <Link href={`/${countryCode}/account/orders`}>your orders</Link>{" "}
+          within the 30 days and choose <strong>Return items</strong>. If you
+          ordered as a guest,{" "}
+          <Link href={`/${countryCode}/contact`}>contact us</Link> with your
+          order number and the item you want to return. Tell us whether you want
+          a swap or a refund.
         </li>
         <li>Wait for our reply before you send anything back.</li>
         <li>We inspect the item when we receive it.</li>
