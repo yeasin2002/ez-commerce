@@ -52,7 +52,22 @@ sequenceDiagram
    - Action calls `sdk.auth.updateProvider("customer", "emailpass", { password: newPassword }, token)`.
    - On success, customer is redirected to `/[countryCode]/login`.
 
-### D. OTP & Email Verification (`/verify-email`)
+### D. Google Login (`/login/google`)
+Off by default. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` in the backend and `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` in the storefront.
+
+1. `startGoogleLogin` gets Google's address from Medusa and keeps its `state` in an httpOnly cookie for 10 minutes.
+2. Google sends the customer to `/login/google`. The page runs `finishGoogleLogin` from the browser, because `SameSite=Strict` cookies aren't sent with a request that comes from another site.
+3. The action compares `state` with the cookie, so a prepared link can't sign someone in to another person's account. Then `sdk.auth.callback` returns a token.
+4. `POST /store/customers/google` connects the login to a customer, the token is refreshed, and the guest cart is merged. The next page is always `/account` or `/checkout`.
+
+**Two auth identities, one customer.** Medusa creates a separate auth identity for each login method, even for the same email address. A customer is whoever `app_metadata.customer_id` of the identity names. The backend route points the Google identity to the existing customer with that email address, or creates a customer. Medusa's Google provider rejects a login unless Google says the email address is verified.
+
+A password account proves nothing about its email address until the address is verified. When it never was, connecting Google removes the password, so someone who registered with another person's address loses access. The owner can choose a new password with "Forgot Password?".
+
+### E. Sessions after a password change
+Medusa tokens stay valid until they expire. `rejectOldTokens` in the backend refuses tokens issued before the last password change or reset, for customers and staff, including Google logins of the same customer. `POST /store/customers/me/password` returns a new token, so the browser that changed the password stays signed in.
+
+### F. OTP & Email Verification (`/verify-email`)
 1. Customer enters 6-digit OTP or verification code.
 2. Storefront calls `confirmEmailVerification(code)`.
 3. Action calls `sdk.auth.verification.confirm({ code })`.

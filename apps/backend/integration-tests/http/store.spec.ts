@@ -400,7 +400,7 @@ medusaIntegrationTestRunner({
         );
 
         expect(res.status).toBe(200);
-        expect(res.data).toEqual({ success: true });
+        expect(res.data).toEqual({ success: true, token: expect.any(String) });
         expect((await login(email)).status).toBe(401);
         expect((await login(email, newPassword)).status).toBe(200);
       });

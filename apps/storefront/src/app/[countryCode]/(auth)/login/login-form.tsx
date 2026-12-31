@@ -188,7 +188,10 @@ export default function LoginForm({
         </p>
       </form>
 
-      <SocialLogin />
+      <SocialLogin
+        countryCode={countryCode}
+        toCheckout={destination.endsWith("/checkout")}
+      />
     </div>
   );
 }

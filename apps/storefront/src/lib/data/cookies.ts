@@ -168,6 +168,41 @@ export const removePendingVerification = async () => {
   });
 };
 
+export type GoogleLogin = {
+  state: string;
+  countryCode: string;
+  toCheckout: boolean;
+};
+
+// Ties the answer from Google to the browser that started the login.
+export const setGoogleLogin = async (login: GoogleLogin) => {
+  const cookies = await nextCookies();
+  cookies.set("_medusa_google_login", JSON.stringify(login), {
+    maxAge: 60 * 10,
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+  });
+};
+
+export const getGoogleLogin = async (): Promise<GoogleLogin | null> => {
+  const cookies = await nextCookies();
+  const value = cookies.get("_medusa_google_login")?.value;
+
+  try {
+    return value ? (JSON.parse(value) as GoogleLogin) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const removeGoogleLogin = async () => {
+  const cookies = await nextCookies();
+  cookies.set("_medusa_google_login", "", {
+    maxAge: -1,
+  });
+};
+
 export const getCartId = async () => {
   const cookies = await nextCookies();
   return cookies.get("_medusa_cart_id")?.value;

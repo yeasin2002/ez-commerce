@@ -1,8 +1,43 @@
-import { Button } from "@/components/ui/button";
-import { IconBrandFacebook, IconBrandGoogle } from "@tabler/icons-react";
-import React from "react";
+"use client";
 
-export const SocialLogin = () => {
+import { Button } from "@/components/ui/button";
+import { startGoogleLogin } from "@/lib/data/customer";
+import { IconBrandGoogle } from "@tabler/icons-react";
+import { useState } from "react";
+
+const GOOGLE_LOGIN_ENABLED =
+  process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === "true";
+
+interface SocialLoginProps {
+  countryCode: string;
+  toCheckout?: boolean;
+}
+
+export const SocialLogin = ({
+  countryCode,
+  toCheckout = false,
+}: SocialLoginProps) => {
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!GOOGLE_LOGIN_ENABLED) return null;
+
+  const continueWithGoogle = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await startGoogleLogin(countryCode, toCheckout);
+      if ("location" in result) {
+        window.location.assign(result.location);
+        return;
+      }
+      setError(result.error);
+    } catch {
+      setError("We couldn't reach the store. Please try again.");
+    }
+    setIsLoading(false);
+  };
+
   return (
     <div className="w-full max-w-[320px] mt-6 space-y-6">
       {/* Top Horizontal Bar / Divider */}
@@ -17,25 +52,22 @@ export const SocialLogin = () => {
         </div>
       </div>
 
-      {/* Social Login Buttons */}
-      <div className="grid grid-cols-2 gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full rounded-full border-border hover:bg-muted font-medium flex items-center justify-center gap-2 h-10"
-        >
-          <IconBrandGoogle className="size-5 " />
-          <span>Google</span>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full rounded-full border-border hover:bg-muted font-medium flex items-center justify-center gap-2 h-10"
-        >
-          <IconBrandFacebook className="size-5" />
-          <span>Facebook</span>
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={isLoading}
+        onClick={continueWithGoogle}
+        className="w-full rounded-full border-border hover:bg-muted font-medium flex items-center justify-center gap-2 h-10"
+      >
+        <IconBrandGoogle className="size-5" />
+        <span>{isLoading ? "Opening Google..." : "Continue with Google"}</span>
+      </Button>
+
+      {error && (
+        <p role="alert" className="text-xs text-center text-red-500">
+          {error}
+        </p>
+      )}
     </div>
   );
 };

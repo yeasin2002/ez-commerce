@@ -1,8 +1,10 @@
 import {
+  authenticate,
   AuthenticatedMedusaRequest,
   MedusaRequest,
   MiddlewareRoute,
 } from "@medusajs/framework/http";
+import { rejectOldTokens } from "../../utils/password-session";
 import { rateLimit } from "../../utils/rate-limit";
 
 /** Stops password guessing */
@@ -30,6 +32,16 @@ const limitAuthEmails = rateLimit({
 });
 
 export const authMiddlewares: MiddlewareRoute[] = [
+  ...["/store", "/admin", "/auth", "/rbac"].map((matcher) => ({
+    matcher,
+    middlewares: [rejectOldTokens],
+  })),
+  {
+    matcher: "/store/customers/google",
+    method: "POST",
+    // A first Google login has no customer yet
+    middlewares: [authenticate("customer", "bearer", { allowUnregistered: true })],
+  },
   ...[
     "/auth/customer/emailpass",
     "/auth/user/emailpass",

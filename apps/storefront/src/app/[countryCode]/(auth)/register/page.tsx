@@ -255,7 +255,7 @@ export default function RegisterPage({ params }: PageProps) {
         </p>
       </form>
 
-      <SocialLogin />
+      <SocialLogin countryCode={countryCode} />
     </div>
   );
 }

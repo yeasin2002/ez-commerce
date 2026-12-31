@@ -9,13 +9,16 @@ import {
   getAuthHeaders,
   getCacheTag,
   getCartId,
+  getGoogleLogin,
   getPendingCustomer,
   getPendingVerification,
   removeAuthToken,
   removeCartId,
+  removeGoogleLogin,
   removePendingCustomer,
   removePendingVerification,
   setAuthToken,
+  setGoogleLogin,
   setPendingCustomer,
   setPendingVerification,
 } from "./cookies";
@@ -123,11 +126,16 @@ export const changePassword = async (
   newPassword: string,
 ): Promise<CustomerActionResult> => {
   try {
-    await sdk.client.fetch("/store/customers/me/password", {
-      method: "POST",
-      headers: await getAuthHeaders(),
-      body: { current_password: currentPassword, new_password: newPassword },
-    });
+    const { token } = await sdk.client.fetch<{ token: string }>(
+      "/store/customers/me/password",
+      {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: { current_password: currentPassword, new_password: newPassword },
+      },
+    );
+    // Every older sign-in has stopped working, including the one used here
+    await setAuthToken(token);
     return { success: true, error: null };
   } catch (err) {
     return toActionError(err);
@@ -275,8 +283,14 @@ async function completeLogin(
     await removePendingCustomer();
   }
 
-  await setAuthToken(token);
   await removePendingVerification();
+  await startSession(token);
+
+  return { state: "success" };
+}
+
+async function startSession(token: string) {
+  await setAuthToken(token);
 
   const customerCacheTag = await getCacheTag("customers");
   updateTag(customerCacheTag);
@@ -286,8 +300,72 @@ async function completeLogin(
   } catch (error) {
     console.warn("[Storefront Cart Transfer Warning]", error);
   }
+}
 
-  return { state: "success" };
+// Returns the address of Google's sign-in page.
+export async function startGoogleLogin(
+  countryCode: string,
+  toCheckout: boolean,
+): Promise<{ location: string } | { error: string }> {
+  if (!/^[a-z]{2}$/.test(countryCode)) return { error: "Unknown country." };
+
+  try {
+    const result = await sdk.auth.login("customer", "google", {});
+    if (typeof result === "object" && "location" in result) {
+      const state = new URL(result.location).searchParams.get("state")!;
+      await setGoogleLogin({ state, countryCode, toCheckout });
+      return { location: result.location };
+    }
+  } catch (error) {
+    console.error("[Google Login Error]", error);
+  }
+  return { error: "Google sign-in isn't available right now." };
+}
+
+export type GoogleLoginResult =
+  | { state: "error" }
+  | { state: "success"; destination: string; passwordRemoved: boolean };
+
+// Finishes the login after Google sends the customer back.
+export async function finishGoogleLogin(
+  code: string,
+  state: string,
+): Promise<GoogleLoginResult> {
+  const pending = await getGoogleLogin();
+  await removeGoogleLogin();
+
+  // Only accepts the answer to a login that this browser started. Otherwise a
+  // prepared link could sign someone in to another person's account.
+  if (!code || !pending || pending.state !== state) return { state: "error" };
+
+  try {
+    const token = await sdk.auth.callback("customer", "google", {
+      code,
+      state,
+    });
+    if (typeof token !== "string") return { state: "error" };
+
+    const headers = { authorization: `Bearer ${token}` };
+    const { password_removed } = await sdk.client.fetch<{
+      password_removed: boolean;
+    }>("/store/customers/google", { method: "POST", headers });
+
+    // The first token doesn't know the customer yet
+    const session = await sdk.auth.refresh(headers);
+    if (!("token" in session) || "mfa_required" in session) {
+      return { state: "error" };
+    }
+    await startSession(session.token);
+
+    return {
+      state: "success",
+      destination: `/${pending.countryCode}/${pending.toCheckout ? "checkout" : "account"}`,
+      passwordRemoved: password_removed,
+    };
+  } catch (error) {
+    console.error("[Google Login Error]", error);
+    return { state: "error" };
+  }
 }
 
 const isEmailEnabled = async () => {
