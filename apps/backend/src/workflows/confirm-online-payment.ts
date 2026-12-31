@@ -1,0 +1,203 @@
+import type { InferTypeOf, MedusaContainer } from "@medusajs/framework/types";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
+import {
+  createStep,
+  createWorkflow,
+  StepResponse,
+  transform,
+  when,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk";
+import { acquireLockStep, completeCartWorkflowId, releaseLockStep } from "@medusajs/medusa/core-flows";
+import { ONLINE_PAYMENT_MODULE } from "../modules/online_payment";
+import OnlinePayment from "../modules/online_payment/models/online-payment";
+import OnlinePaymentModuleService from "../modules/online_payment/service";
+import { formatAmount } from "../modules/sslcommerz/client";
+import { notifyStaffStep } from "./steps/notify-staff";
+
+export type OnlinePaymentRecord = InferTypeOf<typeof OnlinePayment>;
+
+/** With the job running every 10 minutes, this gives a temporary problem about an hour. */
+const MAX_TRIES = 6;
+
+/** Errors that trying again can't solve, such as an item that sold out */
+const PERMANENT_ERRORS: string[] = [
+  MedusaError.Types.NOT_ALLOWED,
+  MedusaError.Types.INVALID_DATA,
+  MedusaError.Types.NOT_FOUND,
+];
+
+export type ConfirmOnlinePaymentInput = {
+  tran_id: string;
+  /** Speeds up the check. It may come from the browser, so it proves nothing. */
+  val_id?: string;
+};
+
+const getRecords = (container: MedusaContainer) =>
+  container.resolve<OnlinePaymentModuleService>(ONLINE_PAYMENT_MODULE);
+
+export const findOnlinePaymentStep = createStep(
+  "find-online-payment",
+  async ({ tran_id }: { tran_id: string }, { container }) => {
+    const [record] = await getRecords(container).listOnlinePayments({ tran_id });
+    if (!record) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Payment not found");
+    return new StepResponse(record);
+  }
+);
+
+/** Asks the gateway, never the caller, whether the money arrived. The answer is a fact, so nothing is undone. */
+const checkGatewayStep = createStep(
+  "check-gateway",
+  async ({ tran_id, val_id }: ConfirmOnlinePaymentInput, { container }) => {
+    const service = getRecords(container);
+    // Read again, now that this cart's payments are locked
+    const [record] = await service.listOnlinePayments({ tran_id });
+    if (record.status !== "pending" && record.status !== "expired") {
+      return new StepResponse({ record, gateway_status: "paid" });
+    }
+
+    const lookup = await service.gateway.findPayment(tran_id, Number(record.amount), val_id);
+    if (lookup.status !== "paid") {
+      return new StepResponse({ record, gateway_status: lookup.status as string });
+    }
+
+    const { matches, is_risky: _, ...payment } = lookup.payment;
+    const updated = await service.updateOnlinePayments({
+      id: record.id,
+      ...payment,
+      ...(matches
+        ? { status: "paid" as const }
+        : {
+            status: "needs_refund" as const,
+            issue: `The gateway collected BDT ${formatAmount(payment.paid_amount)}, but we asked for BDT ${formatAmount(Number(record.amount))}.`,
+          }),
+    });
+    return new StepResponse({ record: updated, gateway_status: "paid" });
+  }
+);
+
+/** Creates the order for money we have, or says why it has to go back. */
+const placePaidOrder = async (record: OnlinePaymentRecord, container: MedusaContainer) => {
+  const service = getRecords(container);
+  const query = container.resolve(ContainerRegistrationKeys.QUERY);
+  const paymentModule = container.resolve(Modules.PAYMENT);
+  const { tran_id, cart_id, payment_session_id } = record;
+  const amount = Number(record.amount);
+
+  const save = (update: Partial<OnlinePaymentRecord>) =>
+    service.updateOnlinePayments({ id: record.id, ...update });
+  const refund = (issue: string) => save({ status: "needs_refund", issue });
+
+  const findMedusaPayment = async () => {
+    const payments = await paymentModule.listPayments({ payment_session_id } as object);
+    return payments.find(({ data }) => data?.tran_id === tran_id);
+  };
+  const findOrder = async () => {
+    const {
+      data: [link],
+    } = await query.graph({
+      entity: "order_cart",
+      fields: ["order_id"],
+      filters: { cart_id },
+    });
+    return link?.order_id as string | undefined;
+  };
+  // The order may exist already: from an earlier try, or paid in another way
+  const settleWith = async (order_id: string) =>
+    (await findMedusaPayment())
+      ? save({ status: "completed", order_id, issue: null })
+      : refund("The customer's order was already placed with another payment.");
+
+  const existingOrder = await findOrder();
+  if (existingOrder) return settleWith(existingOrder);
+
+  const [session] = await paymentModule.listPaymentSessions({ id: [payment_session_id] });
+  const {
+    data: [cart],
+  } = await query.graph({ entity: "cart", fields: ["id", "total"], filters: { id: cart_id } });
+  if (!session || Number(session.amount) !== amount || Number(cart?.total) !== amount) {
+    return refund("The customer changed the cart or payment method after opening the payment page.");
+  }
+
+  await paymentModule.updatePaymentSession({
+    id: session.id,
+    amount: session.amount,
+    currency_code: session.currency_code,
+    data: { ...session.data, tran_id, val_id: record.val_id },
+  });
+  const { errors } = await container
+    .resolve(Modules.WORKFLOW_ENGINE)
+    .run(completeCartWorkflowId, { input: { id: cart_id }, throwOnError: false });
+
+  const order = await findOrder();
+  if (order) return settleWith(order);
+
+  const error = errors?.[0]?.error as { type?: string; message?: string } | undefined;
+  const reason = `The order couldn't be created: ${error?.message ?? "unknown error"}`;
+  container
+    .resolve(ContainerRegistrationKeys.LOGGER)
+    .error(`Online payment ${tran_id} has no order yet. ${reason}`);
+
+  // Medusa undoes a payment itself when the very last steps of the order fail
+  const payment = await findMedusaPayment();
+  const [refund_ref] = (payment?.data?.refund_refs as string[] | undefined) ?? [];
+  if (refund_ref) return save({ status: "refunded", refund_ref, issue: reason });
+
+  const tries = record.tries + 1;
+  if (payment || PERMANENT_ERRORS.includes(error?.type ?? "") || tries >= MAX_TRIES) {
+    return refund(reason);
+  }
+  return save({ tries, issue: reason });
+};
+
+const placePaidOrderStep = createStep(
+  "place-paid-order",
+  async ({ record }: { record: OnlinePaymentRecord }, { container }) =>
+    new StepResponse(await placePaidOrder(record, container))
+);
+
+/**
+ * Turns a payment into exactly one order. The gateway's notification, the customer's return and the
+ * job all run this, in any order and as often as they like.
+ */
+export const confirmOnlinePaymentWorkflow = createWorkflow(
+  "confirm-online-payment",
+  function (input: ConfirmOnlinePaymentInput) {
+    const found = findOnlinePaymentStep({ tran_id: input.tran_id });
+    // By cart, because a customer can pay for the same cart in two tabs
+    const key = transform({ found }, ({ found }) => `online-payment:${found.cart_id}`);
+    acquireLockStep({ key, timeout: 30, ttl: 120 });
+
+    const checked = checkGatewayStep(input);
+    const placed = when("payment-is-paid", { checked }, ({ checked }) => checked.record.status === "paid").then(() =>
+      placePaidOrderStep({ record: checked.record as unknown as OnlinePaymentRecord })
+    );
+    const record = transform(
+      { checked, placed },
+      ({ checked, placed }) => (placed ?? checked.record) as unknown as OnlinePaymentRecord
+    );
+
+    when(
+      { found, record },
+      ({ found, record }) => record.status === "needs_refund" && found.status !== "needs_refund"
+    ).then(() => {
+      notifyStaffStep(
+        transform({ record }, ({ record }) => ({
+          title: "An online payment needs a refund",
+          description: `Payment ${record.tran_id}. ${record.issue} See "Online payments".`,
+        }))
+      );
+    });
+
+    releaseLockStep({ key });
+
+    return new WorkflowResponse(
+      transform({ record, checked }, ({ record, checked }) => ({
+        tran_id: record.tran_id,
+        status: record.status,
+        order_id: record.order_id,
+        gateway_status: checked.gateway_status,
+      }))
+    );
+  }
+);

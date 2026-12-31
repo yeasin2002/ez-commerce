@@ -24,6 +24,7 @@ import {
   updateServiceZonesWorkflow,
 } from "@medusajs/medusa/core-flows";
 import addReturnReasons from "./add-return-reasons";
+import enableOnlinePayment from "../scripts/enable-online-payment";
 
 // ISO 3166-2 codes of the 64 districts. Medusa compares them to
 // shipping_address.province with an exact, case-sensitive match.
@@ -188,6 +189,7 @@ export default async function initial_data_seed({
     bdRegion = regionResult[0];
     assignedCountries.add("bd");
   }
+  await enableOnlinePayment({ container });
 
   const europeanTarget = ["gb", "de", "dk", "se", "fr", "es", "it", "nl", "pt", "be"];
   const unassignedEurope = europeanTarget.filter((c) => !assignedCountries.has(c));

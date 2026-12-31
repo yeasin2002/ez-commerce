@@ -23,6 +23,7 @@
     "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testMatch \"**/src/**/__tests__/**/*.unit.spec.[jt]s\" --silent --passWithNoTests --runInBand --forceExit",
     "db:migrate": "medusa db:migrate",
     "db:seed": "medusa exec src/migration-scripts/initial-data-seed.ts",
+    "payments:enable": "medusa exec src/scripts/enable-online-payment.ts",
     "db:up": "docker compose up -d postgres",
     "redis:up": "docker compose up -d redis",
     "docker:up": "docker compose up -d",

@@ -1,4 +1,4 @@
-const storefrontUrl = () =>
+export const storefrontUrl = () =>
   (process.env.STOREFRONT_URL || "http://localhost:8000").replace(/\/+$/, "");
 
 /** Without a country the storefront picks one and keeps the rest of the link. */
