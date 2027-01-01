@@ -131,5 +131,40 @@ medusaIntegrationTestRunner({
       const fresh = await login("user", email, NEW_PASSWORD);
       expect((await get("/admin/users/me", fresh)).status).toBe(200);
     });
+
+    const loginFrom = async (ip: string, actor: string, email: string, password = "guess") => {
+      const { headers, validateStatus } = config();
+      const res = await api.post(
+        `/auth/${actor}/emailpass`,
+        { email, password },
+        { headers: { ...headers, "x-forwarded-for": ip }, validateStatus }
+      );
+      return res.status;
+    };
+
+    it("lets the owner into the admin while someone else guesses the password", async () => {
+      const email = "owner@example.com";
+      await createAdmin(email);
+      for (const actor of ["customer", "user"]) {
+        for (let i = 0; i < 10; i++) {
+          expect(await loginFrom("203.0.113.1", actor, email)).toBe(401);
+        }
+        // Stopped guesses don't count against the owner
+        for (let i = 0; i < 110; i++) {
+          expect(await loginFrom("203.0.113.1", actor, email)).toBe(429);
+        }
+      }
+      expect(await loginFrom("203.0.113.1", "user", email, PASSWORD)).toBe(429);
+      expect(await loginFrom("203.0.113.2", "user", email, PASSWORD)).toBe(200);
+    });
+
+    it("slows down guessing from many addresses", async () => {
+      const email = "spread@example.com";
+      for (let i = 0; i < 100; i++) {
+        expect(await loginFrom(`198.51.100.${i}`, "user", email)).toBe(401);
+      }
+      expect(await loginFrom("198.51.100.200", "user", email)).toBe(429);
+      expect(await loginFrom("198.51.100.200", "user", "other@example.com")).toBe(401);
+    });
   },
 });
