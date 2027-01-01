@@ -1,6 +1,7 @@
 import {
   addToCart,
   addToCartButton,
+  api,
   cartButton,
   createCart,
   createCustomer,
@@ -204,16 +205,25 @@ test("the email verification page doesn't claim an email was sent (QF-10)", asyn
   await expect(page.getByText(/code (we )?sent to/i)).toHaveCount(0);
 });
 
-test("the forgot password page doesn't claim an email was sent (QF-10)", async ({
+test("the forgot password page claims an email only when the store sends email (QF-10)", async ({
   page,
 }) => {
+  const { enabled } = await api("/store/email-status");
   await page.goto("/bd/forgot-password");
   await page.getByPlaceholder("Email address").fill(uniqueEmail());
   await page.getByRole("button", { name: "Send Reset Link" }).click();
   await expect(
-    page.getByRole("button", { name: "Enter Reset Token" }),
+    page.getByRole("heading", {
+      name: enabled ? "Check your email" : "Reset Requested",
+    }),
   ).toBeVisible();
-  await expect(page.getByText(/terminal|check your email/i)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Enter Reset Token" }),
+  ).toHaveCount(enabled ? 0 : 1);
+  await expect(page.getByText(/check your email/i)).toHaveCount(
+    enabled ? 1 : 0,
+  );
+  await expect(page.getByText(/terminal/i)).toHaveCount(0);
 });
 
 test("a login sent before the page is ready keeps the password out of the URL (security)", async ({
