@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { MedusaError } from "@medusajs/framework/utils";
 
 export type SslcommerzOptions = {
@@ -40,6 +41,9 @@ export type ConfirmedPayment = {
 export type PaymentLookup =
   | { status: "paid"; payment: ConfirmedPayment }
   | { status: "pending" | "failed" | "unknown" };
+
+const REFUND_UNKNOWN =
+  "SSLCommerz didn't confirm the refund, so it may or may not have been made. Check this transaction in the SSLCommerz panel before you try again.";
 
 const isPaid = ({ status }: GatewayTransaction) => status === "VALID" || status === "VALIDATED";
 
@@ -105,20 +109,24 @@ export class SslcommerzClient {
 
   /**
    * Refunds are processed later by the gateway; this returns once it accepted the request.
-   * The same `refund_id` is one refund, however often it is sent.
+   * Trying again after a lost answer sends the same refund ID, and SSLCommerz answers "processing"
+   * for a refund it has already. The next refund has another ID, even for the same amount.
    */
   async refund({
     bank_tran_id,
-    refund_id,
     amount,
     known_refs = [],
   }: {
     bank_tran_id: string;
-    refund_id: string;
     amount: number;
     /** References of the earlier refunds of this payment */
     known_refs?: string[];
   }) {
+    // SSLCommerz allows 30 characters
+    const refund_id = createHash("sha256")
+      .update(`${bank_tran_id}:${known_refs.length}:${formatAmount(amount)}`)
+      .digest("hex")
+      .slice(0, 30);
     let response: { status?: string; refund_ref_id?: string; errorReason?: string };
     try {
       response = await this.get("/validator/api/merchantTransIDvalidationAPI.php", {
@@ -129,18 +137,18 @@ export class SslcommerzClient {
         refe_id: refund_id,
       });
     } catch {
-      throw new MedusaError(
-        MedusaError.Types.UNEXPECTED_STATE,
-        "SSLCommerz didn't answer, so the refund may or may not have been made. Check this transaction in the SSLCommerz panel before you try again."
-      );
+      throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, REFUND_UNKNOWN);
     }
 
     const { status, refund_ref_id, errorReason } = response;
-    if ((status !== "success" && status !== "processing") || !refund_ref_id) {
+    if (status === "failed") {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         `SSLCommerz refused the refund: ${errorReason || "no reason given"}`
       );
+    }
+    if ((status !== "success" && status !== "processing") || !refund_ref_id) {
+      throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, REFUND_UNKNOWN);
     }
     // "processing" can also be about an earlier refund of the same payment
     if (known_refs.includes(refund_ref_id)) {

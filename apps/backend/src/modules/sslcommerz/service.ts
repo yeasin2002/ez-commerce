@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type {
   AuthorizePaymentInput,
   AuthorizePaymentOutput,
@@ -45,14 +44,12 @@ type PaymentData = {
 
 const toNumber = (amount: InitiatePaymentInput["amount"]) => new BigNumber(amount).numeric;
 
-/** SSLCommerz allows 30 characters */
-const toRefundId = (key: string) =>
-  key.length <= 30 ? key : createHash("sha256").update(key).digest("hex").slice(0, 30);
-
 class SslcommerzPaymentProviderService extends AbstractPaymentProvider<SslcommerzOptions> {
   static identifier = "sslcommerz";
 
   protected readonly client_: SslcommerzClient;
+  /** When each refund was made, by its reference */
+  private readonly refundedAt_ = new Map<string, number>();
 
   static validateOptions(options: Partial<SslcommerzOptions>) {
     if (!options.store_password || !process.env.STOREFRONT_URL || !process.env.BACKEND_PUBLIC_URL) {
@@ -128,19 +125,18 @@ class SslcommerzPaymentProviderService extends AbstractPaymentProvider<Sslcommer
     return { data: { ...data, held: false } };
   }
 
-  async refundPayment({ data, amount, context }: RefundPaymentInput): Promise<RefundPaymentOutput> {
-    return { data: await this.refund_(data as PaymentData, toNumber(amount), context!.idempotency_key!) };
+  async refundPayment({ data, amount }: RefundPaymentInput): Promise<RefundPaymentOutput> {
+    return { data: await this.refund_(data as PaymentData, toNumber(amount)) };
   }
 
   /**
    * A held payment is refunded in full. Medusa also calls this when an order fails after a payment
    * was captured, and then refunds it in a separate step.
    */
-  async cancelPayment({ data, context }: CancelPaymentInput): Promise<CancelPaymentOutput> {
+  async cancelPayment({ data }: CancelPaymentInput): Promise<CancelPaymentOutput> {
     const payment = data as PaymentData;
     if (!payment.held || payment.refund_refs?.length) return { data };
-    const key = context?.idempotency_key ?? payment.tran_id!;
-    return { data: await this.refund_(payment, payment.paid_amount!, key) };
+    return { data: await this.refund_(payment, payment.paid_amount!) };
   }
 
   async deletePayment({ data }: DeletePaymentInput): Promise<DeletePaymentOutput> {
@@ -165,14 +161,21 @@ class SslcommerzPaymentProviderService extends AbstractPaymentProvider<Sslcommer
     return { action: PaymentActions.NOT_SUPPORTED };
   }
 
-  private async refund_(data: PaymentData, amount: number, key: string) {
+  private async refund_(data: PaymentData, amount: number) {
     const refs = data.refund_refs ?? [];
     const ref = await this.client_.refund({
       bank_tran_id: data.bank_tran_id!,
-      refund_id: toRefundId(key),
       amount,
       known_refs: refs,
     });
+    // Two equal refunds at the same time share their refund ID, so the second one wasn't sent
+    if ((this.refundedAt_.get(ref) ?? 0) > Date.now() - 60_000) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "The same refund of this payment was made a moment ago. To refund this amount once more, try again in a minute."
+      );
+    }
+    this.refundedAt_.set(ref, Date.now());
     return { ...data, refund_refs: [...refs, ref] };
   }
 }

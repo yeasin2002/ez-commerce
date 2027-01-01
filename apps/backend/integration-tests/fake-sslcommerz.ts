@@ -13,12 +13,21 @@ type Transaction = {
   risk_level: string;
 };
 
-/** A local payment gateway with the parts of the SSLCommerz v4 API we use. */
+/**
+ * A local payment gateway with the parts of the SSLCommerz v4 API we use. Its documentation doesn't
+ * say what happens with a refund above the payment or with a repeated refund ID, only that
+ * "processing" means "The refund has been initiated already". What the fake does then is our guess.
+ */
 export class FakeSslcommerz {
   /** Payment pages that were opened */
   sessions: Record<string, string>[] = [];
   transactions: Transaction[] = [];
-  refunds: { refund_trans_id: string; refund_amount: string; refund_ref_id: string }[] = [];
+  refunds: {
+    bank_tran_id: string;
+    refund_trans_id: string;
+    refund_amount: string;
+    refund_ref_id: string;
+  }[] = [];
   refundAnswer: "success" | "failed" | "timeout" = "success";
   isDown = false;
   private server: Server;
@@ -54,12 +63,21 @@ export class FakeSslcommerz {
         if (this.refundAnswer === "failed") {
           return send({ APIConnect: "DONE", status: "failed", errorReason: "Low balance" });
         }
+        const { bank_tran_id } = query;
+        const paid = this.transactions.find((payment) => payment.bank_tran_id === bank_tran_id);
         const earlier = this.refunds.find((r) => r.refund_trans_id === query.refund_trans_id);
         if (earlier) return send({ APIConnect: "DONE", status: "processing", ...earlier });
+        const refunded = this.refunds
+          .filter((refund) => refund.bank_tran_id === bank_tran_id)
+          .reduce((total, { refund_amount }) => total + Number(refund_amount), 0);
+        if (!paid || refunded + Number(query.refund_amount) > Number(paid.amount) + 0.001) {
+          return send({ APIConnect: "DONE", status: "failed", errorReason: "Amount too high" });
+        }
         const refund = {
+          bank_tran_id,
           refund_trans_id: query.refund_trans_id,
           refund_amount: query.refund_amount,
-          refund_ref_id: `ref-${this.refunds.length + 1}`,
+          refund_ref_id: `ref-${this.refunds.length + 1}-${bank_tran_id}`,
         };
         this.refunds.push(refund);
         // The refund is made, but the store never hears about it

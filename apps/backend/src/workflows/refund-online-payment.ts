@@ -8,7 +8,7 @@ import {
   when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk";
-import { acquireLockStep, refundPaymentsWorkflow, releaseLockStep } from "@medusajs/medusa/core-flows";
+import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows";
 import { ONLINE_PAYMENT_MODULE } from "../modules/online_payment";
 import OnlinePaymentModuleService from "../modules/online_payment/service";
 import { notifyStaffStep } from "./steps/notify-staff";
@@ -64,6 +64,7 @@ const refundStep = createStep(
   "refund-online-payment",
   async ({ id, refunded_by, already_refunded }: RefundOnlinePaymentInput, { container }) => {
     const service = getService(container);
+    const paymentModule = container.resolve(Modules.PAYMENT);
     const record = await service.retrieveOnlinePayment(id);
     if (record.status !== "needs_refund") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This payment doesn't need a refund.");
@@ -71,31 +72,33 @@ const refundStep = createStep(
 
     let refund_ref: string | null = null;
     if (!already_refunded) {
-      const payment = record.order_id ? await findMedusaPayment(container, record) : null;
+      const payment = await findMedusaPayment(container, record);
       if (!payment) {
         refund_ref = await service.gateway.refund({
           bank_tran_id: record.bank_tran_id!,
-          // Always the same, so trying again after a timeout can't refund twice
-          refund_id: record.tran_id,
           amount: Number(record.paid_amount),
         });
       } else if (payment.due > 0) {
         if (payment.isCaptured) {
-          await refundPaymentsWorkflow(container).run({
-            input: [{ payment_id: payment.id, amount: payment.due, created_by: refunded_by }],
+          // Not with refundPaymentsWorkflow, which hides from staff why the gateway said no
+          await paymentModule.refundPayment({
+            payment_id: payment.id,
+            amount: payment.due,
+            created_by: refunded_by,
           });
+          if (record.order_id) {
+            await container.resolve(Modules.ORDER).addOrderTransactions({
+              order_id: record.order_id,
+              amount: -payment.due,
+              currency_code: "bdt",
+              reference: "refund",
+              reference_id: payment.id,
+            });
+          }
         } else {
-          await container.resolve(Modules.PAYMENT).cancelPayment(payment.id);
+          await paymentModule.cancelPayment(payment.id);
         }
-        const refunded = await findMedusaPayment(container, record);
-        // Medusa's refund step only logs an error of the gateway
-        if (refunded!.due > 0) {
-          throw new MedusaError(
-            MedusaError.Types.NOT_ALLOWED,
-            "SSLCommerz didn't accept the refund. Check this transaction in the SSLCommerz panel before you try again."
-          );
-        }
-        refund_ref = refunded!.ref;
+        refund_ref = (await findMedusaPayment(container, record))!.ref;
       }
     }
 
@@ -117,6 +120,10 @@ export const refundOnlinePaymentWorkflow = createWorkflow(
   }
 );
 
+// Medusa only logs what the gateway said
+const CANCELED_WITHOUT_REFUND =
+  "The order was cancelled, but SSLCommerz didn't confirm the refund. It may or may not have been made. Check this transaction in the SSLCommerz panel first.";
+
 const checkCanceledOrderStep = createStep(
   "check-canceled-order-payment",
   async ({ order_id }: { order_id: string }, { container }) => {
@@ -130,7 +137,7 @@ const checkCanceledOrderStep = createStep(
       id: record.id,
       status: needsRefund ? "needs_refund" : "refunded",
       refund_ref: payment.ref,
-      issue: needsRefund ? "The order was cancelled, but SSLCommerz didn't accept the refund." : null,
+      issue: needsRefund ? CANCELED_WITHOUT_REFUND : null,
     });
     return new StepResponse(needsRefund ? record.tran_id : null);
   }
@@ -145,7 +152,7 @@ export const checkCanceledOrderPaymentWorkflow = createWorkflow(
       notifyStaffStep(
         transform({ tranId }, ({ tranId }) => ({
           title: "An online payment needs a refund",
-          description: `Payment ${tranId}. The order was cancelled, but SSLCommerz didn't accept the refund. See "Online payments".`,
+          description: `Payment ${tranId}. ${CANCELED_WITHOUT_REFUND} See "Online payments".`,
         }))
       );
     });

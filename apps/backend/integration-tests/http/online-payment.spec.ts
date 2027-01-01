@@ -202,6 +202,7 @@ medusaIntegrationTestRunner({
       gateway.reset();
       await setStock(100);
     });
+    afterEach(() => jest.restoreAllMocks());
     afterAll(() => gateway.stop());
 
     describe("region setup", () => {
@@ -627,6 +628,53 @@ medusaIntegrationTestRunner({
         expect(gateway.refunds.map(({ refund_amount }) => refund_amount)).toEqual(["10.50", "20.00"]);
       });
 
+      const refundPart = (paymentId: string, amount: number) =>
+        post(`/admin/payments/${paymentId}/refund`, { amount }, adminToken);
+
+      it("sends a refund once when its answer got lost, but two equal refunds twice", async () => {
+        const { paymentId } = await placeOrder();
+        gateway.refundAnswer = "timeout";
+        const lost = await refundPart(paymentId, 100);
+        expect(lost.data.message).toContain("may or may not have been made");
+        gateway.refundAnswer = "success";
+
+        expect((await refundPart(paymentId, 100)).status).toBe(200);
+        expect(gateway.refunds).toHaveLength(1);
+        expect((await refundPart(paymentId, 100)).status).toBe(200);
+        expect(gateway.refunds).toHaveLength(2);
+
+        const both = await Promise.all([refundPart(paymentId, 50), refundPart(paymentId, 50)]);
+        expect(both.map(({ status }) => status)).toEqual([200, 200]);
+        expect(gateway.refunds).toHaveLength(4);
+      });
+
+      it("never records a refund that wasn't sent when two run at the same time", async () => {
+        const { paymentId } = await placeOrder();
+        const paymentModule = getContainer().resolve(Modules.PAYMENT);
+        const run = () => paymentModule.refundPayment({ payment_id: paymentId, amount: 100 });
+
+        const results = await Promise.allSettled([run(), run()]);
+
+        const succeeded = results.filter(({ status }) => status === "fulfilled");
+        expect(gateway.refunds).toHaveLength(succeeded.length);
+      });
+
+      it("doesn't refund a cancelled order twice when the answer got lost", async () => {
+        const token = await createCustomer("cancel-lost@example.com");
+        const { id, tranId } = await placeOrder({ token });
+        gateway.refundAnswer = "timeout";
+        await cancelAsCustomer(id, token);
+        await waitFor(async () => (await getRecord(tranId)).status === "needs_refund");
+        const record = await getRecord(tranId);
+        expect(record.issue).toContain("may or may not");
+
+        gateway.refundAnswer = "success";
+        expect((await refund(record.id)).status).toBe(200);
+        expect(gateway.refunds).toHaveLength(1);
+        const [order] = await query("order", ["summary"], { id });
+        expect(Number(order.summary.transaction_total)).toBe(0);
+      });
+
       it("holds a risky payment until staff capture it", async () => {
         const token = await createCustomer("risky@example.com");
         const { id, paymentId } = await placeOrder({ token, risk: "1" });
@@ -689,7 +737,9 @@ medusaIntegrationTestRunner({
         }
         await waitFor(async () => (await getRecord(tranId)).status === "needs_refund");
         const record = await getRecord(tranId);
-        expect((await refund(record.id)).status).toBe(400);
+        const refused = await refund(record.id);
+        expect(refused.status).toBe(400);
+        expect(refused.data.message).toContain("SSLCommerz refused the refund: Low balance");
         expect((await getRecord(tranId)).status).toBe("needs_refund");
 
         gateway.refundAnswer = "success";
