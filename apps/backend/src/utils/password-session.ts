@@ -18,9 +18,27 @@ type AuthContext = AuthenticatedMedusaRequest["auth_context"];
 export const passwordIdentityId = ({ app_metadata, auth_identity_id }: AuthContext) =>
   (app_metadata?.password_identity_id as string | undefined) ?? auth_identity_id;
 
+const isFromBeforePasswordChange = async (
+  scope: AuthenticatedMedusaRequest["scope"],
+  authContext: AuthContext | null | undefined
+) => {
+  if (!authContext?.auth_identity_id) return false;
+  const authService = scope.resolve(Modules.AUTH);
+  const [providerIdentity] = await authService.listProviderIdentities(
+    { auth_identity_id: passwordIdentityId(authContext), provider: PASSWORD_PROVIDER },
+    { take: 1 }
+  );
+  return isTokenIssuedBeforeCredentialsUpdate(authService, {
+    authContext,
+    authProvider: PASSWORD_PROVIDER,
+    providerIdentity,
+  });
+};
+
 /**
- * Medusa ends cookie sessions after a password change, but accepts older bearer tokens until they
- * expire. This treats such a token like an expired one.
+ * After a password change Medusa ends the cookie sessions of password logins, but not those of
+ * Google logins, and it accepts older bearer tokens until they expire. This treats both like
+ * expired ones.
  */
 export const rejectOldTokens = async (
   req: AuthenticatedMedusaRequest,
@@ -28,34 +46,25 @@ export const rejectOldTokens = async (
   next: MedusaNextFunction
 ) => {
   const { http } = req.scope.resolve(ContainerRegistrationKeys.CONFIG_MODULE).projectConfig;
-  // Medusa has already read the token on /store and /admin, but not on /auth
-  const authContext: AuthContext | null = req.auth_context?.auth_identity_id
-    ? req.auth_context
-    : getAuthContextFromJwtToken(
-        req.headers.authorization,
-        http.jwtSecret!,
-        ["bearer"],
-        ["*"],
-        http.jwtPublicKey,
-        http.jwtVerifyOptions ?? http.jwtOptions
-      );
-  if (!authContext?.auth_identity_id) return next();
-
-  const authService = req.scope.resolve(Modules.AUTH);
-  const [providerIdentity] = await authService.listProviderIdentities(
-    { auth_identity_id: passwordIdentityId(authContext), provider: PASSWORD_PROVIDER },
-    { take: 1 }
+  const token = getAuthContextFromJwtToken(
+    req.headers.authorization,
+    http.jwtSecret!,
+    ["bearer"],
+    ["*"],
+    http.jwtPublicKey,
+    http.jwtVerifyOptions ?? http.jwtOptions
   );
-  const isOld = await isTokenIssuedBeforeCredentialsUpdate(authService, {
-    authContext,
-    authProvider: PASSWORD_PROVIDER,
-    providerIdentity,
-  });
-  if (!isOld) return next();
+  const isSessionOld = await isFromBeforePasswordChange(req.scope, req.session?.auth_context);
+  const isTokenOld = await isFromBeforePasswordChange(req.scope, token);
+  if (isSessionOld) delete req.session.auth_context;
+  if (isTokenOld) delete req.headers.authorization;
+  if (!isSessionOld && !isTokenOld) return next();
+
+  // Medusa has already read the session or token on /store and /admin, but not on /auth
+  if (!(await isFromBeforePasswordChange(req.scope, req.auth_context))) return next();
 
   // Public store routes keep working, and routes that need a customer answer 401 themselves
-  delete req.headers.authorization;
-  if (req.auth_context && !req.originalUrl.startsWith("/store")) {
+  if (!req.originalUrl.startsWith("/store")) {
     return res.status(401).json({ message: "Unauthorized" });
   }
   delete (req as Partial<AuthenticatedMedusaRequest>).auth_context;
