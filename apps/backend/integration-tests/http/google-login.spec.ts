@@ -1,7 +1,8 @@
 import { Modules } from "@medusajs/framework/utils";
-import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows";
+import { createApiKeysWorkflow, removeCustomerAccountWorkflow } from "@medusajs/medusa/core-flows";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { connectGoogleCustomerWorkflow } from "../../src/workflows/connect-google-customer";
+import { removeCustomerLoginsWorkflow } from "../../src/workflows/remove-customer-logins";
 import { FakeGoogle } from "../fake-google";
 
 jest.setTimeout(240 * 1000);
@@ -95,6 +96,18 @@ medusaIntegrationTestRunner({
       });
     };
 
+    const addDetails = async (token: string) => {
+      await post("/store/customers/me", { first_name: "Stranger", phone: "+8801700000000" }, token);
+      const { status } = await post(
+        "/store/customers/me/addresses",
+        { first_name: "Stranger", address_1: "1 Road", city: "Dhaka", country_code: "bd" },
+        token
+      );
+      expect(status).toBe(200);
+    };
+    const customerLogins = (customer_id: string) =>
+      getContainer().resolve(Modules.AUTH).listAuthIdentities({ app_metadata: { customer_id } });
+
     const me = (token: string) => get("/store/customers/me", token);
     const nextSecond = () => new Promise((resolve) => setTimeout(resolve, 1100));
 
@@ -147,12 +160,21 @@ medusaIntegrationTestRunner({
     it("connects a confirmed password account and keeps its password", async () => {
       const email = "confirmed@example.com";
       const account = await register(email);
+      await addDetails(account.token);
       await confirmEmail(email, account.token);
 
       const { token, passwordRemoved } = await signIn(profile(email));
       expect(passwordRemoved).toBe(false);
-      expect((await me(token)).data.customer.id).toBe(account.id);
+      const { customer } = (await me(token)).data;
+      expect(customer).toMatchObject({ id: account.id, first_name: "Stranger" });
+      expect(customer.addresses).toHaveLength(1);
       expect((await loginWithPassword(email)).status).toBe(200);
+
+      const session = await post("/auth/session", {}, token);
+      const cookie = session.headers["set-cookie"]![0].split(";")[0];
+      const { headers, validateStatus } = config();
+      const withCookie = { headers: { ...headers, cookie }, validateStatus };
+      expect((await api.get("/store/customers/me", withCookie)).status).toBe(200);
 
       // A password change ends the Google sessions of the account too
       await nextSecond();
@@ -163,17 +185,29 @@ medusaIntegrationTestRunner({
       );
       expect(changed.status).toBe(200);
       expect((await me(token)).status).toBe(401);
+      expect((await api.post("/auth/token/refresh", {}, withCookie)).status).toBe(401);
+      expect((await api.get("/store/customers/me", withCookie)).status).toBe(401);
       expect((await me(changed.data.token)).data.customer.id).toBe(account.id);
     });
 
     it("locks out a password that was set by someone who never confirmed the email", async () => {
       const email = "victim@example.com";
       const stranger = await register(email);
+      await addDetails(stranger.token);
+      const orderService = getContainer().resolve(Modules.ORDER);
+      await orderService.createOrders({ currency_code: "bdt", customer_id: stranger.id, email });
       await nextSecond();
 
       const { token, passwordRemoved } = await signIn(profile(email));
       expect(passwordRemoved).toBe(true);
-      expect((await me(token)).data.customer.id).toBe(stranger.id);
+      expect((await me(token)).data.customer).toMatchObject({
+        id: stranger.id,
+        first_name: "Nadia",
+        last_name: "Islam",
+        phone: null,
+        addresses: [],
+      });
+      expect(await orderService.listOrders({ customer_id: stranger.id })).toHaveLength(1);
       expect((await me(stranger.token)).status).toBe(401);
       expect((await loginWithPassword(email)).status).toBe(401);
     });
@@ -181,6 +215,7 @@ medusaIntegrationTestRunner({
     it("puts everything back when connecting fails", async () => {
       const email = "rollback@example.com";
       const account = await register(email);
+      await addDetails(account.token);
       const { location, state } = await startLogin();
       const { data } = await callback(google.signIn(location, profile(email)), state);
       const { auth_identity_id } = claims(data.token);
@@ -194,11 +229,59 @@ medusaIntegrationTestRunner({
       await connectGoogleCustomerWorkflow(getContainer()).cancel({ transaction });
 
       expect((await loginWithPassword(email)).status).toBe(200);
-      expect((await me(account.token)).status).toBe(200);
+      const { customer } = (await me(account.token)).data;
+      expect(customer).toMatchObject({ first_name: "Stranger", phone: "+8801700000000" });
+      expect(customer.addresses).toHaveLength(1);
       const identity = await getContainer()
         .resolve(Modules.AUTH)
         .retrieveAuthIdentity(auth_identity_id);
       expect(identity.app_metadata?.customer_id ?? null).toBeNull();
+    });
+
+    it("removes every login of a deleted customer, so the owner can start again", async () => {
+      const email = "deleted@example.com";
+      const account = await register(email);
+      await confirmEmail(email, account.token);
+      await signIn(profile(email));
+      expect(await customerLogins(account.id)).toHaveLength(2);
+
+      await removeCustomerAccountWorkflow(getContainer()).run({ input: { customerId: account.id } });
+      const allLogins = () => getContainer().resolve(Modules.AUTH).listAuthIdentities();
+      for (let i = 0; i < 50 && (await allLogins()).length; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(await allLogins()).toHaveLength(0);
+
+      const fresh = await register(email);
+      expect(fresh.id).not.toBe(account.id);
+      const { token } = await signIn(profile(email));
+      expect((await me(token)).data.customer.id).toBe(fresh.id);
+    });
+
+    it("keeps the admin login of staff whose customer account is deleted", async () => {
+      const { id, token } = await register("staff@example.com");
+      const authService = getContainer().resolve(Modules.AUTH);
+      const { auth_identity_id } = claims(token);
+      await authService.updateAuthIdentities({
+        id: auth_identity_id,
+        app_metadata: { user_id: "user_1" },
+      });
+      await getContainer().resolve(Modules.CUSTOMER).deleteCustomers([id]);
+      await removeCustomerLoginsWorkflow(getContainer()).run({ input: { customer_id: id } });
+      const login = await authService.retrieveAuthIdentity(auth_identity_id);
+      expect(login.app_metadata).toMatchObject({ customer_id: null, user_id: "user_1" });
+    });
+
+    it("gives a Google login a new customer when its old one is gone", async () => {
+      const email = "gone@example.com";
+      const first = await signIn(profile(email));
+      const { id } = (await me(first.token)).data.customer;
+      await getContainer().resolve(Modules.CUSTOMER).deleteCustomers([id]);
+
+      const second = await signIn(profile(email));
+      const { customer } = (await me(second.token)).data;
+      expect(customer.email).toBe(email);
+      expect(customer.id).not.toBe(id);
     });
 
     it("accepts only Google logins", async () => {
