@@ -164,6 +164,7 @@ pnpm dev
 ## 📖 Documentation
 
 - [Store Owner Guide](docs/OWNER-GUIDE.md) — plain-English guide to the custom admin pages and pre-launch checklist
+- [Google and Facebook Login Setup](docs/SOCIAL-LOGIN-SETUP.md) — how to get the keys, where to put them, and common errors
 - [Features Reference](docs/FEATURES.md) — developer guide to every feature, file path, env var, and test suite
 - [Production Deployment](deploy/README.md) — Docker Compose, https certificates, and backups
 
