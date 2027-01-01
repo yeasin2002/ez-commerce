@@ -110,21 +110,25 @@ export class SslcommerzClient {
   /**
    * Refunds are processed later by the gateway; this returns once it accepted the request.
    * Trying again after a lost answer sends the same refund ID, and SSLCommerz answers "processing"
-   * for a refund it has already. The next refund has another ID, even for the same amount.
+   * for a refund it has already. Only earlier refunds of the same amount change the ID: a refund of
+   * another amount in between must not turn a retry into a second refund.
    */
   async refund({
     bank_tran_id,
     amount,
     known_refs = [],
+    equal_refunds = 0,
   }: {
     bank_tran_id: string;
     amount: number;
     /** References of the earlier refunds of this payment */
     known_refs?: string[];
+    /** How many of them were for this amount */
+    equal_refunds?: number;
   }) {
     // SSLCommerz allows 30 characters
     const refund_id = createHash("sha256")
-      .update(`${bank_tran_id}:${known_refs.length}:${formatAmount(amount)}`)
+      .update(`${bank_tran_id}:${equal_refunds}:${formatAmount(amount)}`)
       .digest("hex")
       .slice(0, 30);
     let response: { status?: string; refund_ref_id?: string; errorReason?: string };

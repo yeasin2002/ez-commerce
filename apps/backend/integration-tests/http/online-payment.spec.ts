@@ -819,6 +819,26 @@ medusaIntegrationTestRunner({
         expect(gateway.refunds).toHaveLength(4);
       });
 
+      it.each([
+        [100, 50],
+        [50, 100],
+      ])("sends a lost refund of %d once when %d was refunded in between", async (lost, other) => {
+        const { paymentId } = await placeOrder();
+        const sent = () => gateway.refunds.map(({ refund_amount }) => Number(refund_amount));
+        gateway.refundAnswer = "timeout";
+        expect((await refundPart(paymentId, lost)).status).toBeGreaterThanOrEqual(400);
+        gateway.refundAnswer = "success";
+
+        expect((await refundPart(paymentId, other)).status).toBe(200);
+        expect((await refundPart(paymentId, lost)).status).toBe(200);
+        expect(sent()).toEqual([lost, other]);
+
+        // Both amounts once more, on purpose
+        expect((await refundPart(paymentId, other)).status).toBe(200);
+        expect((await refundPart(paymentId, lost)).status).toBe(200);
+        expect(sent()).toEqual([lost, other, other, lost]);
+      });
+
       it("never records a refund that wasn't sent when two run at the same time", async () => {
         const { paymentId } = await placeOrder();
         const paymentModule = getContainer().resolve(Modules.PAYMENT);

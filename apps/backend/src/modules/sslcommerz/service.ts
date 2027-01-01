@@ -25,7 +25,7 @@ import {
   MedusaError,
   PaymentActions,
 } from "@medusajs/framework/utils";
-import { MAX_AMOUNT, MIN_AMOUNT, SslcommerzClient, SslcommerzOptions } from "./client";
+import { formatAmount, MAX_AMOUNT, MIN_AMOUNT, SslcommerzClient, SslcommerzOptions } from "./client";
 import { belongsToSession } from "./transaction-id";
 
 /** What we keep on the Medusa payment session and payment */
@@ -40,6 +40,8 @@ type PaymentData = {
   /** The gateway has the money, but a person must check the payment before we capture it */
   held?: boolean;
   refund_refs?: string[];
+  /** The amount of each refund in refund_refs */
+  refund_amounts?: string[];
 };
 
 const toNumber = (amount: InitiatePaymentInput["amount"]) => new BigNumber(amount).numeric;
@@ -92,6 +94,7 @@ class SslcommerzPaymentProviderService extends AbstractPaymentProvider<Sslcommer
         method: null,
         held: null,
         refund_refs: null,
+        refund_amounts: null,
       },
     };
   }
@@ -116,7 +119,15 @@ class SslcommerzPaymentProviderService extends AbstractPaymentProvider<Sslcommer
     const { bank_tran_id, paid_amount, method, is_risky } = lookup.payment;
     return {
       status: is_risky ? "authorized" : "captured",
-      data: { ...data, bank_tran_id, paid_amount, method, held: is_risky, refund_refs: [] },
+      data: {
+        ...data,
+        bank_tran_id,
+        paid_amount,
+        method,
+        held: is_risky,
+        refund_refs: [],
+        refund_amounts: [],
+      },
     };
   }
 
@@ -163,10 +174,12 @@ class SslcommerzPaymentProviderService extends AbstractPaymentProvider<Sslcommer
 
   private async refund_(data: PaymentData, amount: number) {
     const refs = data.refund_refs ?? [];
+    const amounts = data.refund_amounts ?? [];
     const ref = await this.client_.refund({
       bank_tran_id: data.bank_tran_id!,
       amount,
       known_refs: refs,
+      equal_refunds: amounts.filter((earlier) => earlier === formatAmount(amount)).length,
     });
     // Two equal refunds at the same time share their refund ID, so the second one wasn't sent
     if ((this.refundedAt_.get(ref) ?? 0) > Date.now() - 60_000) {
@@ -176,7 +189,11 @@ class SslcommerzPaymentProviderService extends AbstractPaymentProvider<Sslcommer
       );
     }
     this.refundedAt_.set(ref, Date.now());
-    return { ...data, refund_refs: [...refs, ref] };
+    return {
+      ...data,
+      refund_refs: [...refs, ref],
+      refund_amounts: [...amounts, formatAmount(amount)],
+    };
   }
 }
 
