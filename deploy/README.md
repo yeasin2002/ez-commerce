@@ -26,7 +26,12 @@ The first start fills the empty database with the regions, shipping prices and *
 
 The backend refuses to start when `JWT_SECRET` or `COOKIE_SECRET` is missing or still the default, or when an address of the store isn't a public https address.
 
-After you fill in the SSLCommerz values, start again and offer online payment once:
+To take online payments, fill in `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`, and choose what `SSLCOMMERZ_SANDBOX` is. The backend refuses to start with a store ID and any other value:
+
+- `false` takes real money, with the store ID and password of your live SSLCommerz account.
+- `true` uses the test system of SSLCommerz, with the store ID and password of a test account. Nobody pays, but the store still creates orders that look paid. Never leave it on in an open store. The admin shows a "Test mode" warning under Online payments and on those orders.
+
+Then start again and offer online payment once:
 
 ```bash
 dc exec backend node node_modules/@medusajs/cli/cli.js exec src/scripts/enable-online-payment.js

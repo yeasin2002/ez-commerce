@@ -388,6 +388,11 @@ medusaIntegrationTestRunner({
         expect((await start("cart_nope")).status).toBe(404);
       });
 
+      it("tells staff that payments are only tests", async () => {
+        const { data } = await get("/admin/online-payments", adminToken);
+        expect(data).toMatchObject({ is_enabled: true, is_test_mode: true });
+      });
+
       it("shows payments and refunds only to staff", async () => {
         expect((await get("/admin/online-payments")).status).toBe(401);
         expect((await post("/admin/online-payments/x/refund")).status).toBe(401);

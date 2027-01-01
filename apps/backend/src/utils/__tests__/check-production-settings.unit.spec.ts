@@ -41,6 +41,16 @@ describe("checkProductionSettings", () => {
     expect(check({ STOREFRONT_URL: "https://localhost-shop.example" })).not.toThrow();
   });
 
+  it("needs a clear choice between test and real payments", () => {
+    const online = { SSLCOMMERZ_STORE_ID: "shop" };
+    for (const SSLCOMMERZ_SANDBOX of [undefined, "", "False", "0", "no", " false"]) {
+      expect(check({ ...online, SSLCOMMERZ_SANDBOX })).toThrow("SSLCOMMERZ_SANDBOX");
+    }
+    for (const SSLCOMMERZ_SANDBOX of ["true", "false"]) {
+      expect(check({ ...online, SSLCOMMERZ_SANDBOX })).not.toThrow();
+    }
+  });
+
   it("allows everything outside production", () => {
     expect(() => checkProductionSettings({ NODE_ENV: "development" })).not.toThrow();
   });

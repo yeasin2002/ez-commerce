@@ -1,6 +1,7 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { CreditCard } from "@medusajs/icons";
 import {
+  Alert,
   Button,
   Container,
   Heading,
@@ -20,6 +21,7 @@ import {
   OnlinePayment,
   OnlinePaymentsResponse,
   PAYMENT_STATUS,
+  TEST_MODE_WARNING,
 } from "../../lib/online-payment";
 
 type Status = OnlinePayment["status"];
@@ -199,6 +201,12 @@ const OnlinePaymentsPage = () => {
           </Select.Content>
         </Select>
       </div>
+
+      {data?.is_test_mode && (
+        <div className="px-6 py-4">
+          <Alert variant="warning">{TEST_MODE_WARNING}</Alert>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <Table>

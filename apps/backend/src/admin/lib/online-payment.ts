@@ -16,7 +16,11 @@ export type OnlinePaymentsResponse = {
   online_payments: OnlinePayment[];
   count: number;
   is_enabled: boolean;
+  is_test_mode: boolean;
 };
+
+export const TEST_MODE_WARNING =
+  "Test mode: SSLCommerz takes no real money. Don't send goods for these payments.";
 
 export const PAYMENT_STATUS = {
   needs_refund: { label: "Needs a refund", color: "red" },

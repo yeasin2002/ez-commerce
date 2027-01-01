@@ -1,10 +1,10 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk";
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types";
-import { Container, Heading, StatusBadge, Text } from "@medusajs/ui";
+import { Alert, Container, Heading, StatusBadge, Text } from "@medusajs/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { fetchAdmin } from "../lib/client";
-import { formatTaka, OnlinePaymentsResponse, PAYMENT_STATUS } from "../lib/online-payment";
+import { formatTaka, OnlinePaymentsResponse, PAYMENT_STATUS, TEST_MODE_WARNING } from "../lib/online-payment";
 
 const OrderOnlinePayment = ({ data: order }: DetailWidgetProps<AdminOrder>) => {
   const { data } = useQuery({
@@ -28,6 +28,11 @@ const OrderOnlinePayment = ({ data: order }: DetailWidgetProps<AdminOrder>) => {
         <Heading level="h2">Online payment</Heading>
         <StatusBadge color={color}>{label}</StatusBadge>
       </div>
+      {data.is_test_mode && (
+        <div className="px-6 py-4">
+          <Alert variant="warning">{TEST_MODE_WARNING}</Alert>
+        </div>
+      )}
       {(isHeld || payment.status === "needs_refund") && (
         <Text size="small" className="px-6 py-4">
           {isHeld ? (

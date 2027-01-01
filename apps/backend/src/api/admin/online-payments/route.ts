@@ -18,5 +18,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     limit,
     offset,
     is_enabled: service.isEnabled,
+    is_test_mode: service.isTestMode,
   });
 }
