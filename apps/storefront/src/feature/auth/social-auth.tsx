@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useIsNative } from "@/lib/capacitor";
 import { startGoogleLogin } from "@/lib/data/customer";
 import { IconBrandGoogle } from "@tabler/icons-react";
 import { useState } from "react";
@@ -17,10 +18,12 @@ export const SocialLogin = ({
   countryCode,
   toCheckout = false,
 }: SocialLoginProps) => {
+  const isNative = useIsNative();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!GOOGLE_LOGIN_ENABLED) return null;
+  // Google refuses to sign people in inside an app's web view
+  if (!GOOGLE_LOGIN_ENABLED || isNative) return null;
 
   const continueWithGoogle = async () => {
     setIsLoading(true);

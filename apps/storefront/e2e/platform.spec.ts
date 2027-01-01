@@ -17,6 +17,20 @@ test("the login pages have no dead social buttons", async ({ page }) => {
   }
 });
 
+test("the phone app, where Google refuses to work, has no Google button", async ({
+  page,
+}) => {
+  test.skip(process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED !== "true");
+  // Capacitor recognizes its Android app by this object
+  await page.addInitScript(() => {
+    Object.assign(window, { androidBridge: { postMessage: () => {} } });
+  });
+  for (const path of ["/bd/login", "/bd/register"]) {
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
+  }
+});
+
 test("a Google answer that this browser didn't ask for is refused @phone", async ({
   page,
 }) => {
