@@ -1,6 +1,6 @@
 "use client";
 
-import { BRANDING, SOCIAL_CONTACT } from "@/config";
+import { BRANDING, SOCIAL_CONTACT, type StoreContent } from "@/config";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -10,65 +10,78 @@ const COLS = [
   {
     title: "Shop",
     links: [
-      { label: "New Arrivals", to: "/shop?collection=new-arrivals" },
-      { label: "Best Sellers", to: "/shop?collection=best-sellers" },
-      { label: "National Teams", to: "/shop?category=national-teams" },
-      { label: "Club Kits", to: "/shop?category=club-jerseys" },
-      { label: "Retro", to: "/shop?category=retro-classics" },
+      { label: "New Arrivals", to: "/collections/new-arrivals" },
+      { label: "Best Sellers", to: "/collections/best-sellers" },
+      { label: "National Teams", to: "/categories/national-teams" },
+      { label: "Club Kits", to: "/categories/club-jerseys" },
+      { label: "Retro", to: "/categories/retro-classics" },
     ],
   },
   {
     title: "Help",
     links: [
       { label: "Contact", to: "/contact" },
-      { label: "Track Order", to: "/account/orders" },
+      { label: "Track Order", to: "/track-order" },
+      { label: "Shipping Policy", to: "/shipping-policy" },
+      { label: "Return Policy", to: "/return-policy" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "About Us", to: "/about" },
+      { label: "Terms and Conditions", to: "/terms-and-conditions" },
+      { label: "Privacy Policy", to: "/privacy-policy" },
     ],
   },
 ];
 
-export function Footer() {
+export function Footer({
+  details,
+}: {
+  details: StoreContent["store_details"];
+}) {
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
+  const profiles = SOCIAL_CONTACT.filter(({ field }) => details[field]);
 
   return (
     <footer className="border-t border-hairline-soft bg-canvas pt-16">
       <div className="container-page">
-        <div className="grid gap-12 md:grid-cols-[1.5fr_repeat(2,1fr)]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-[1.5fr_repeat(3,1fr)] md:gap-x-12">
+          <div className="col-span-2 md:col-span-1">
             <Image
               width={200}
               height={200}
               src={BRANDING.logo}
               alt={BRANDING.title}
-              priority
             />
-            {/* <span className="font-display text-3xl tracking-wider">
-              FOOTY<span className="text-mute">STYLE</span>HUB
-            </span> */}
             <p className="mt-4 max-w-xs text-sm text-mute">
               {BRANDING.description}
             </p>
-            <div className="mt-6 flex gap-2">
-              {SOCIAL_CONTACT.map((contact, i) => (
-                <a
-                  key={i}
-                  href={contact.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={contact.name}
-                  className="flex h-10 w-10 items-center justify-center rounded-pill bg-cloud text-ink transition-colors hover:bg-ink hover:text-canvas"
-                >
-                  <contact.icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
+            {profiles.length > 0 && (
+              <div className="mt-6 flex gap-2">
+                {profiles.map((contact) => (
+                  <a
+                    key={contact.field}
+                    href={details[contact.field]}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={contact.name}
+                    className="flex h-10 w-10 items-center justify-center rounded-pill bg-cloud text-ink transition-colors hover:bg-ink hover:text-canvas"
+                  >
+                    <contact.icon className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {COLS.map((col) => (
             <div key={col.title}>
-              <h4 className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-ink">
+              <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-ink">
                 {col.title}
-              </h4>
+              </h2>
               <ul className="space-y-3">
                 {col.links.map((l) => (
                   <li key={l.label}>

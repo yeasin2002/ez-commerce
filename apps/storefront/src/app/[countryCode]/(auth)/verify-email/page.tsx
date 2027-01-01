@@ -34,7 +34,8 @@ export default function VerifyEmailPage({ params }: PageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get("email") || "";
-  const initialCode = searchParams.get("code") || searchParams.get("token") || "";
+  const initialCode =
+    searchParams.get("code") || searchParams.get("token") || "";
 
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -74,7 +75,8 @@ export default function VerifyEmailPage({ params }: PageProps) {
         }, 1500);
       } else {
         setApiError(
-          res.error || "Invalid or expired verification code. Please try again.",
+          res.error ||
+            "Invalid or expired verification code. Please try again.",
         );
       }
     } catch (e) {
@@ -96,7 +98,13 @@ export default function VerifyEmailPage({ params }: PageProps) {
     try {
       const res = await resendVerificationCode(email);
       if (res.success) {
-        setResendStatus("A new verification code has been requested.");
+        if (res.emailEnabled) {
+          setResendStatus("We sent a new code to your email address.");
+        } else {
+          setApiError(
+            "This store can't send email right now, so you won't get a code. Please contact us.",
+          );
+        }
       } else {
         setApiError(res.error || "Failed to resend code.");
       }
@@ -126,7 +134,11 @@ export default function VerifyEmailPage({ params }: PageProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 font-sans">
+    <form
+      method="post"
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-5 font-sans"
+    >
       {/* Header Title */}
       <div className="space-y-1">
         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
@@ -135,11 +147,11 @@ export default function VerifyEmailPage({ params }: PageProps) {
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           {email ? (
             <>
-              Enter the verification code sent to{" "}
+              Enter the verification code for{" "}
               <strong className="text-foreground">{email}</strong>.
             </>
           ) : (
-            "Please enter the verification code we sent to your email address."
+            "Please enter your email verification code."
           )}
         </p>
       </div>
@@ -176,7 +188,9 @@ export default function VerifyEmailPage({ params }: PageProps) {
             disabled={isResending}
             className="text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center gap-1"
           >
-            <RefreshCw className={`h-3 w-3 ${isResending ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-3 w-3 ${isResending ? "animate-spin" : ""}`}
+            />
             {isResending ? "Resending..." : "Resend Code?"}
           </button>
         </div>

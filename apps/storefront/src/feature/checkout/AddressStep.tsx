@@ -73,7 +73,8 @@ export function AddressStep({
   const [isPending, startTransition] = useTransition();
 
   const initialShipping = toAddressForm(
-    defaultSaved ?? (cart.shipping_address?.address_1 ? cart.shipping_address : customer),
+    defaultSaved ??
+      (cart.shipping_address?.address_1 ? cart.shipping_address : customer),
     defaultCountry,
   );
   const initialBilling = toAddressForm(cart.billing_address, defaultCountry);
@@ -132,11 +133,14 @@ export function AddressStep({
 
   const addressButtonClass = (isSelected: boolean) =>
     `text-left rounded-xl border p-4 text-xs font-sans cursor-pointer transition-colors ${
-      isSelected ? "border-ink bg-cloud/30" : "border-hairline-soft hover:border-ink/50"
+      isSelected
+        ? "border-ink bg-cloud/30"
+        : "border-hairline-soft hover:border-ink/50"
     }`;
 
   return (
     <form
+      method="post"
       onSubmit={form.handleSubmit(onSubmit)}
       className="space-y-4"
       noValidate

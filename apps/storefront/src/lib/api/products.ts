@@ -1,9 +1,10 @@
 import { sdk } from "@lib/config";
+import { getProductLookup } from "@lib/util/product";
 import { HttpTypes } from "@medusajs/types";
 
 // Only what listings need: the default field set is about three times larger.
-const LISTING_FIELDS =
-  "id,title,handle,subtitle,description,thumbnail,metadata,images.url,variants.id,variants.manage_inventory,variants.allow_backorder,variants.inventory_quantity,variants.options.value,variants.options.option.title,*variants.calculated_price";
+export const LISTING_FIELDS =
+  "id,title,handle,subtitle,description,thumbnail,metadata,images.url,variants.id,variants.manage_inventory,variants.allow_backorder,variants.inventory_quantity,variants.options.value,*variants.options.option,*variants.calculated_price";
 
 const PAGE_SIZE = 100;
 
@@ -38,37 +39,18 @@ export const productsApi = {
         },
       },
     ),
-  retrieve: async (id: string, queryParams?: Record<string, unknown>) => {
-    const query = {
-      fields:
-        "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags",
-      ...queryParams,
-    };
 
-    try {
-      return await sdk.client
-        .fetch<{ product: HttpTypes.StoreProduct }>(`/store/products/${id}`, {
-          method: "GET",
-          query,
-        })
-        .then((res) => res.product);
-    } catch (error) {
-      // Fallback: search by handle
-      const res = await sdk.client.fetch<{
-        products: HttpTypes.StoreProduct[];
-        count: number;
-      }>(`/store/products`, {
-        method: "GET",
-        query: {
-          ...query,
-          handle: id,
-          limit: 1,
-        },
-      });
-      if (res.products && res.products.length > 0) {
-        return res.products[0];
-      }
-      throw error;
-    }
+  /** Finds a product by its handle or ID. */
+  retrieve: async (
+    handleOrId: string,
+    queryParams?: Record<string, unknown>,
+  ) => {
+    const { products } = await productsApi.list({
+      ...queryParams,
+      ...getProductLookup(handleOrId),
+      limit: 1,
+    });
+    if (!products[0]) throw new Error(`Product not found: ${handleOrId}`);
+    return products[0];
   },
 };

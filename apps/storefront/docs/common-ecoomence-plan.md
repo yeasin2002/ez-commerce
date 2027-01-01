@@ -1,5 +1,7 @@
 # Future Storefront Features & Pages
 
+> **Old plan.** Kept for background only. For what is done and what is left, see [docs/TODO.md](../../../docs/TODO.md).
+
 The current storefront already includes the core shopping experience:
 
 - ✅ Homepage

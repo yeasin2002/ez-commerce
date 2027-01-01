@@ -1,84 +1,66 @@
 import { ProductCard, type Product } from "@/feature/home/ProductCard";
+import { cn } from "@/lib/utils";
 
-interface ShopGridProps {
-  products: Product[];
-  viewMode?: string;
-}
+const GRID_CLASSES: Record<string, string> = {
+  "grid-2": "grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6",
+  "grid-3": "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-10 md:gap-x-6",
+  "grid-4":
+    "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-4 gap-y-10 md:gap-x-6",
+  list: "flex flex-col gap-8 w-full",
+};
 
-export function ProductSkeletonGrid({
-  viewMode = "grid-3",
+// The view mode comes from the URL, so it can be anything.
+const getGridClasses = (viewMode: string) =>
+  GRID_CLASSES[viewMode] ?? GRID_CLASSES["grid-3"];
+
+export function ShopGrid({
+  products,
+  viewMode,
 }: {
-  viewMode?: string;
+  products: Product[];
+  viewMode: string;
 }) {
-  const isListView = viewMode === "list";
-  const gridClasses =
-    {
-      "grid-2": "grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6",
-      "grid-3": "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-10 md:gap-x-6",
-      "grid-4":
-        "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-4 gap-y-10 md:gap-x-6",
-      list: "flex flex-col gap-8 w-full",
-    }[viewMode] ||
-    "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-10 md:gap-x-6";
-
-  const skeletonCount = 8;
-
   return (
-    <div className={gridClasses}>
-      {Array.from({ length: skeletonCount }).map((_, idx) => (
-        <div
-          key={idx}
-          className={`animate-pulse flex ${
-            isListView
-              ? "flex-row gap-6 border-b border-hairline-soft pb-6 items-center w-full"
-              : "flex-col"
-          }`}
-        >
-          {/* Image skeleton */}
-          <div
-            className={`bg-cloud border border-hairline-soft relative shrink-0 ${
-              isListView ? "aspect-3/4 w-28 sm:w-36" : "aspect-3/4 w-full"
-            }`}
-          />
-          {/* Details skeleton */}
-          <div className="flex-1 flex flex-col gap-2 mt-4">
-            <div className="h-3 bg-cloud rounded w-1/4" />
-            <div className="h-4 bg-cloud rounded w-3/4" />
-            {isListView && (
-              <div className="h-3 bg-cloud rounded w-5/6 hidden sm:block" />
-            )}
-            <div className="h-4 bg-cloud rounded w-1/3" />
-            {isListView && (
-              <div className="h-9 bg-cloud rounded-pill w-24 mt-2.5" />
-            )}
-          </div>
-        </div>
+    <div className={getGridClasses(viewMode)}>
+      {products.map((product, index) => (
+        <ProductCard
+          key={product.id}
+          product={product}
+          layout={viewMode === "list" ? "list" : "grid"}
+          priority={index < 4}
+        />
       ))}
     </div>
   );
 }
 
-export function ShopGrid({ products, viewMode = "grid-3" }: ShopGridProps) {
-  const isListView = viewMode === "list";
-  const gridClasses =
-    {
-      "grid-2": "grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6",
-      "grid-3": "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-10 md:gap-x-6",
-      "grid-4":
-        "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-4 gap-y-10 md:gap-x-6",
-      list: "flex flex-col gap-8 w-full",
-    }[viewMode] ||
-    "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-10 md:gap-x-6";
+export function ProductSkeletonGrid({ viewMode }: { viewMode: string }) {
+  const isList = viewMode === "list";
 
   return (
-    <div className={gridClasses}>
-      {products.map((product, idx) => (
-        <ProductCard
-          key={product.id}
-          product={product}
-          layout={isListView ? "list" : "grid"}
-          priority={idx < 4}
-        />
+    <div className={getGridClasses(viewMode)}>
+      {Array.from({ length: 8 }, (_, index) => (
+        <div
+          key={index}
+          className={cn(
+            "flex animate-pulse",
+            isList
+              ? "w-full items-center gap-6 border-b border-hairline-soft pb-6"
+              : "flex-col",
+          )}
+        >
+          <div
+            className={cn(
+              "aspect-3/4 shrink-0 border border-hairline-soft bg-cloud",
+              isList ? "w-28 sm:w-36" : "w-full",
+            )}
+          />
+          <div className="mt-4 flex flex-1 flex-col gap-2">
+            <div className="h-3 w-1/4 rounded bg-cloud" />
+            <div className="h-4 w-3/4 rounded bg-cloud" />
+            <div className="h-4 w-1/3 rounded bg-cloud" />
+          </div>
+        </div>
       ))}
     </div>
   );

@@ -16,7 +16,7 @@ export function mapStoreProductToProduct(
       (product.metadata?.team as string) ||
       (product.metadata?.teamName as string) ||
       product.subtitle ||
-      "Sportswear",
+      "",
     price: cheapestPrice?.calculated_price_number ?? 0,
     original: cheapestPrice?.original_price_number ?? undefined,
     calculatedPrice: cheapestPrice?.calculated_price ?? undefined,
@@ -29,11 +29,7 @@ export function mapStoreProductToProduct(
     description: product.description || undefined,
     images:
       (product.images?.map((img) => img.url).filter(Boolean) as string[]) || [],
-    soldCount:
-      (product.metadata?.sold_count as number) ||
-      (product.metadata?.soldCount as number) ||
-      0,
+    soldCount: (product.metadata?.sold_count as number | undefined) ?? 0,
     variantId: getQuickAddVariant(product)?.id,
-    rawProduct: product,
   };
 }

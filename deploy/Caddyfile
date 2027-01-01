@@ -1,0 +1,31 @@
+{
+	email {$ACME_EMAIL}
+
+	# Only with a CDN in front of this server: list the address ranges that the CDN publishes, and
+	# let the firewall accept ports 80 and 443 from those ranges only. Without this, every visitor
+	# seems to come from the CDN, and they all share one attempt limit.
+	# servers {
+	# 	trusted_proxies static 192.0.2.0/24
+	# 	trusted_proxies_strict
+	# }
+}
+
+(app) {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy {args[0]} {
+		# Exactly one address, the real visitor. The backend uses it for attempt limits.
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
+{$STORE_DOMAIN} {
+	import app storefront:8000
+}
+
+# The backend and its admin dashboard at /app
+{$API_DOMAIN} {
+	header X-Content-Type-Options nosniff
+	header X-Frame-Options DENY
+	import app backend:9000
+}

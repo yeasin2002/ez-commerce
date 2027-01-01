@@ -1,9 +1,11 @@
+import type { OrderReturn } from "@/lib/data/orders";
 import { cn } from "@/lib/utils";
+import { getOrderProvider, isOnlinePayment } from "@lib/util/payment";
 import { HttpTypes } from "@medusajs/types";
 
 type OrderState = Pick<
   HttpTypes.StoreOrder,
-  "status" | "payment_status" | "fulfillment_status"
+  "status" | "payment_status" | "fulfillment_status" | "payment_collections"
 >;
 
 const STYLES = {
@@ -39,8 +41,8 @@ export function getOrderStatus(order: OrderState): StatusDisplay {
   }
 }
 
-// Cash on Delivery is the only payment method, so a payment that has not been
-// captured is still to be paid on delivery.
+// Cash that has not been captured is still to be paid on delivery. An online
+// payment that has not been captured is being checked by the store.
 export function getPaymentStatus(order: OrderState): StatusDisplay {
   switch (order.payment_status) {
     case "captured":
@@ -54,11 +56,23 @@ export function getPaymentStatus(order: OrderState): StatusDisplay {
     case "canceled":
       return { label: "Cancelled", style: "gray" };
     default:
-      return order.status === "canceled"
-        ? { label: "Cancelled", style: "gray" }
+      if (order.status === "canceled")
+        return { label: "Cancelled", style: "gray" };
+      return isOnlinePayment(getOrderProvider(order))
+        ? { label: "Being checked", style: "amber" }
         : { label: "Due on delivery", style: "amber" };
   }
 }
+
+const RETURN_STATUS: Record<OrderReturn["status"], StatusDisplay> = {
+  requested: { label: "Return requested", style: "amber" },
+  partially_received: { label: "Partly received", style: "blue" },
+  received: { label: "Return received", style: "green" },
+  canceled: { label: "Return cancelled", style: "gray" },
+};
+
+export const getReturnStatus = ({ status }: Pick<OrderReturn, "status">) =>
+  RETURN_STATUS[status];
 
 export function StatusBadge({ label, style }: StatusDisplay) {
   return (

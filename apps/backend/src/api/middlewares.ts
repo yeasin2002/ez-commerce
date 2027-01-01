@@ -1,12 +1,44 @@
 import { defineMiddlewares } from "@medusajs/framework/http";
+import { contactMessageAdminMiddlewares } from "./admin/contact-messages/middlewares";
+import { orderCourierAdminMiddlewares } from "./admin/orders/courier/middlewares";
+import { onlinePaymentAdminMiddlewares } from "./admin/online-payments/middlewares";
+import { reviewAdminMiddlewares } from "./admin/reviews/middlewares";
+import { storeContentAdminMiddlewares } from "./admin/store-content/middlewares";
+import { authMiddlewares } from "./auth/middlewares";
+import { sslcommerzHookMiddlewares } from "./hooks-sslcommerz/middlewares";
+import { steadfastHookMiddlewares } from "./hooks-steadfast/middlewares";
+import { contactStoreMiddlewares } from "./store/contact/middlewares";
+import { customerOrderStoreMiddlewares } from "./store/customers/me/orders/middlewares";
 import { customerPasswordStoreMiddlewares } from "./store/customers/me/password/middlewares";
+import { wishlistStoreMiddlewares } from "./store/customers/me/wishlist/middlewares";
+import { allowedFieldsStoreMiddlewares } from "./store/middlewares";
 import { newsletterStoreMiddlewares } from "./store/newsletter/middlewares";
+import { onlinePaymentStoreMiddlewares } from "./store/online-payments/middlewares";
+import { orderLookupStoreMiddlewares } from "./store/order-lookup/middlewares";
 import { orderPrivacyStoreMiddlewares } from "./store/orders/middlewares";
+import { reviewStoreMiddlewares } from "./store/reviews/middlewares";
+import { reportingErrorHandler } from "../utils/error-monitoring";
 
 export default defineMiddlewares({
+  errorHandler: reportingErrorHandler,
   routes: [
+    ...authMiddlewares,
+    ...allowedFieldsStoreMiddlewares,
+    ...contactStoreMiddlewares,
+    ...customerOrderStoreMiddlewares,
     ...customerPasswordStoreMiddlewares,
     ...newsletterStoreMiddlewares,
+    ...onlinePaymentStoreMiddlewares,
+    ...orderLookupStoreMiddlewares,
     ...orderPrivacyStoreMiddlewares,
+    ...reviewStoreMiddlewares,
+    ...wishlistStoreMiddlewares,
+    ...contactMessageAdminMiddlewares,
+    ...orderCourierAdminMiddlewares,
+    ...onlinePaymentAdminMiddlewares,
+    ...reviewAdminMiddlewares,
+    ...storeContentAdminMiddlewares,
+    ...sslcommerzHookMiddlewares,
+    ...steadfastHookMiddlewares,
   ],
 });

@@ -168,6 +168,44 @@ export const removePendingVerification = async () => {
   });
 };
 
+export type SocialProvider = "google" | "facebook";
+
+export type SocialLogin = {
+  provider: SocialProvider;
+  state: string;
+  countryCode: string;
+  toCheckout: boolean;
+};
+
+// Ties the answer from Google or Facebook to the browser that started the login.
+export const setSocialLogin = async (login: SocialLogin) => {
+  const cookies = await nextCookies();
+  cookies.set("_medusa_social_login", JSON.stringify(login), {
+    maxAge: 60 * 10,
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+  });
+};
+
+export const getSocialLogin = async (): Promise<SocialLogin | null> => {
+  const cookies = await nextCookies();
+  const value = cookies.get("_medusa_social_login")?.value;
+
+  try {
+    return value ? (JSON.parse(value) as SocialLogin) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const removeSocialLogin = async () => {
+  const cookies = await nextCookies();
+  cookies.set("_medusa_social_login", "", {
+    maxAge: -1,
+  });
+};
+
 export const getCartId = async () => {
   const cookies = await nextCookies();
   return cookies.get("_medusa_cart_id")?.value;

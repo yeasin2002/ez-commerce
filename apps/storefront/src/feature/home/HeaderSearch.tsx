@@ -29,6 +29,7 @@ export function HeaderSearch({ className }: { className?: string }) {
   return (
     <form
       role="search"
+      action={shopPath}
       onSubmit={handleSubmit}
       className={cn(
         "h-10 items-center gap-2 rounded-pill bg-cloud px-4",
@@ -45,7 +46,7 @@ export function HeaderSearch({ className }: { className?: string }) {
         name="q"
         defaultValue={query ?? ""}
         aria-label="Search products"
-        placeholder="Search jerseys, teams, players"
+        placeholder="Search products"
         className="w-full bg-transparent text-sm placeholder:text-mute outline-none"
       />
     </form>

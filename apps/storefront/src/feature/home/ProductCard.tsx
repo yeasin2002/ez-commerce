@@ -1,11 +1,15 @@
 "use client";
 
-import { Heart } from "lucide-react";
+import notFound from "@/assets/not-found--image.webp";
+import { WishlistButton } from "@/components/shared/wishlist-button";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useAddToCart } from "@lib/hooks/api/use-cart";
+import { useRating } from "@lib/hooks/api/use-reviews";
+import { Loader2, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-
-import notFound from "@/assets/not-found--image.webp";
 
 export type Product = {
   id: string;
@@ -21,202 +25,218 @@ export type Product = {
   tag?: string;
   images?: string[];
   description?: string;
-  details?: string[];
-  sizes?: string[];
-  players?: { name: string; label: string }[];
-  patches?: string[];
-  rating?: number;
-  reviewCount?: number;
   soldCount?: number;
-  viewingCount?: number;
-  rawProduct?: unknown;
+  /** The variant added by Quick Add. Missing when everything is sold out. */
   variantId?: string;
 };
 
-import { useAddToCart } from "@lib/hooks/api/use-cart";
-import { Loader2 } from "lucide-react";
+interface ProductCardProps {
+  product: Product;
+  layout?: "grid" | "list";
+  /** Loads the image first. Only for cards visible without scrolling. */
+  priority?: boolean;
+}
 
 export function ProductCard({
   product,
   layout = "grid",
   priority = false,
-}: {
-  product: Product;
-  layout?: "grid" | "list";
-  priority?: boolean;
-}) {
+}: ProductCardProps) {
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
-  const productLink = `/${countryCode}/shop/${product.handle || product.id}`;
-  const onSale = product.originalPrice &&
-    product.original &&
-    product.original > product.price;
-
-  const addToCartMutation = useAddToCart();
-
-  const handleQuickAdd = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const targetVariantId = product.variantId;
-    if (!targetVariantId) return;
-
-    addToCartMutation.mutate({
-      variantId: targetVariantId,
-      quantity: 1,
-      countryCode,
-    });
-  };
-  const THUMBNAIL_IMAGE = product.image || product?.images?.[0] || notFound;
+  const href = `/${countryCode}/shop/${product.handle || product.id}`;
 
   if (layout === "list") {
     return (
       <Link
-        href={productLink}
-        className="group flex flex-row gap-6 border-b border-hairline-soft pb-6 items-center w-full"
+        href={href}
+        className="group flex w-full flex-row items-center gap-6 border-b border-hairline-soft pb-6"
       >
-        {/* Product Image */}
-        <div className="relative aspect-3/4 w-28 sm:w-36 overflow-hidden bg-cloud shrink-0 border border-hairline-soft">
-          {product.discount ? (
-            <span className="absolute left-3 top-3 z-10 inline-flex items-center rounded-pill bg-sale px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-canvas">
-              {product.discount}% Off
-            </span>
-          ) : product.tag ? (
-            <span className="absolute left-3 top-3 z-10 inline-flex items-center rounded-pill bg-canvas px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink">
-              {product.tag}
-            </span>
-          ) : null}
-          <Image
-            src={product.image}
-            alt={product.name}
-            fill
-            sizes="(max-width: 768px) 30vw, 15vw"
+        <div className="relative aspect-3/4 w-28 shrink-0 overflow-hidden border border-hairline-soft bg-cloud sm:w-36">
+          <Badge product={product} />
+          <ProductImage
+            product={product}
             priority={priority}
-            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            sizes="(max-width: 768px) 30vw, 15vw"
           />
         </div>
-        {/* Product Details */}
-        <div className="flex-1 flex flex-col gap-1 sm:gap-1.5 min-w-0">
-          <span className="text-[11px] uppercase tracking-[0.15em] text-mute">
-            {product.team}
-          </span>
-          <h4 className="text-sm sm:text-base font-semibold text-ink line-clamp-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-1.5">
+          <div className="flex justify-between gap-2">
+            <Team name={product.team} />
+            <Rating productId={product.id} />
+          </div>
+          <h4 className="line-clamp-2 text-sm font-semibold text-ink sm:text-base">
             {product.name}
           </h4>
-          <p className="text-xs text-mute line-clamp-2 leading-relaxed hidden sm:block">
-            {product.description ||
-              "Premium quality athletic wear designed for performance and style."}
+          <p className="line-clamp-2 hidden text-xs leading-relaxed text-mute sm:block">
+            {product.description}
           </p>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span
-              className={`text-sm font-bold ${onSale ? "text-sale" : "text-ink"}`}
-            >
-              {product.calculatedPrice || "Price unavailable"}
-            </span>
-            {onSale ? (
-              <span className="text-xs text-mute line-through">
-                {product.originalPrice}
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-2.5">
-            <button
-              onClick={handleQuickAdd}
-              disabled={addToCartMutation.isPending || !product.variantId}
-              className="h-9 px-5 rounded-pill bg-ink text-[11px] font-semibold uppercase tracking-wider text-canvas hover:bg-charcoal transition-colors cursor-pointer border-0 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {addToCartMutation.isPending ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : addToCartMutation.isSuccess ? (
-                "Added!"
-              ) : !product.variantId ? (
-                "Sold Out"
-              ) : addToCartMutation.isError ? (
-                "Couldn't add, retry"
-              ) : (
-                "Quick Add"
-              )}
-            </button>
-          </div>
+          <Price product={product} />
+          <QuickAddButton
+            variantId={product.variantId}
+            countryCode={countryCode}
+            className="mt-2.5 h-9 self-start px-5 text-[11px]"
+          />
         </div>
       </Link>
     );
   }
 
   return (
-    <Link href={productLink} className="group flex flex-col">
+    <Link href={href} className="group flex flex-col">
       <div className="relative aspect-3/4 overflow-hidden bg-cloud">
-        {product.discount ? (
-          <span className="absolute left-3 top-3 z-10 inline-flex items-center rounded-pill bg-sale px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-canvas">
-            {product.discount}% Off
-          </span>
-        ) : product.tag ? (
-          <span className="absolute left-3 top-3 z-10 inline-flex items-center rounded-pill bg-canvas px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink">
-            {product.tag}
-          </span>
-        ) : null}
-
-        <button
-          aria-label="Add to wishlist"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-pill bg-canvas/90 text-ink opacity-0 backdrop-blur transition-opacity hover:bg-canvas group-hover:opacity-100"
-        >
-          <Heart className="h-4 w-4" />
-        </button>
-
-        <Image
-          src={THUMBNAIL_IMAGE}
-          alt={product.name}
-          fill
-          sizes="(max-width: 768px) 50vw, 25vw"
-          priority={priority}
-          className="object-cover transition-transform duration-700 group-hover:scale-105"
+        <Badge product={product} />
+        <WishlistButton
+          productId={product.id}
+          className="absolute right-3 top-3 z-10 size-9 border-0 bg-canvas/90 text-ink"
         />
-
-        <div className="absolute inset-x-3 bottom-3 z-10 translate-y-3 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-          <button
-            onClick={handleQuickAdd}
-            disabled={addToCartMutation.isPending || !product.variantId}
-            className="h-10 w-full rounded-pill bg-ink text-xs font-semibold uppercase tracking-wider text-canvas flex items-center justify-center gap-2 cursor-pointer border-0 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {addToCartMutation.isPending ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : addToCartMutation.isSuccess ? (
-              "Added!"
-            ) : !product.variantId ? (
-              "Sold Out"
-            ) : addToCartMutation.isError ? (
-              "Couldn't add, retry"
-            ) : (
-              "Quick Add"
-            )}
-          </button>
+        <ProductImage
+          product={product}
+          priority={priority}
+          sizes="(max-width: 768px) 50vw, 25vw"
+        />
+        <div className="absolute inset-x-3 bottom-3 z-10 translate-y-3 opacity-0 transition-all duration-300 focus-within:translate-y-0 focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
+          <QuickAddButton
+            variantId={product.variantId}
+            countryCode={countryCode}
+            className="h-10 w-full text-xs"
+          />
         </div>
       </div>
 
       <div className="mt-4 flex flex-col gap-1">
-        <span className="text-[11px] uppercase tracking-[0.15em] text-mute">
-          {product.team}
-        </span>
-        <h4 className="text-sm font-medium text-ink line-clamp-1">
+        <div className="flex justify-between gap-2">
+          <Team name={product.team} />
+          <Rating productId={product.id} />
+        </div>
+        <h4 className="line-clamp-1 text-sm font-medium text-ink">
           {product.name}
         </h4>
-        <div className="mt-1 flex items-baseline gap-2">
-          <span
-            className={`text-sm font-semibold ${onSale ? "text-sale" : "text-ink"}`}
-          >
-            {product.calculatedPrice || "Price unavailable"}
-          </span>
-          {onSale ? (
-            <span className="text-xs text-mute line-through">
-              {product.originalPrice}
-            </span>
-          ) : null}
-        </div>
+        <Price product={product} />
       </div>
     </Link>
+  );
+}
+
+function ProductImage({
+  product,
+  priority,
+  sizes,
+}: {
+  product: Product;
+  priority: boolean;
+  sizes: string;
+}) {
+  return (
+    <Image
+      src={product.image || notFound}
+      alt={product.name}
+      fill
+      sizes={sizes}
+      priority={priority}
+      className="object-cover transition-transform duration-700 group-hover:scale-105"
+    />
+  );
+}
+
+function Badge({ product }: { product: Product }) {
+  const label = product.discount ? `${product.discount}% Off` : product.tag;
+  if (!label) return null;
+
+  return (
+    <span
+      className={cn(
+        "absolute left-3 top-3 z-10 max-w-[calc(100%-4.5rem)] truncate rounded-pill px-3 py-1 text-[11px] font-semibold uppercase tracking-wider",
+        product.discount ? "bg-sale text-canvas" : "bg-canvas text-ink",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+function Team({ name }: { name: string }) {
+  return (
+    <span className="text-[11px] uppercase tracking-[0.15em] text-mute">
+      {name}
+    </span>
+  );
+}
+
+function Rating({ productId }: { productId: string }) {
+  const rating = useRating(productId);
+  if (!rating) return null;
+
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-[11px] text-mute">
+      <Star aria-hidden="true" className="size-3 fill-ink text-ink" />
+      <span aria-hidden="true">
+        {rating.average.toFixed(1)} ({rating.count})
+      </span>
+      <span className="sr-only">
+        Rated {rating.average} out of 5, {rating.count}{" "}
+        {rating.count === 1 ? "review" : "reviews"}
+      </span>
+    </span>
+  );
+}
+
+function Price({ product }: { product: Product }) {
+  const isOnSale = !!product.original && product.original > product.price;
+
+  return (
+    <div className="mt-1 flex items-baseline gap-2">
+      <span
+        className={cn(
+          "text-sm font-semibold",
+          isOnSale ? "text-sale" : "text-ink",
+        )}
+      >
+        {product.calculatedPrice || "Price unavailable"}
+      </span>
+      {isOnSale && (
+        <span className="text-xs text-mute line-through">
+          {product.originalPrice}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function QuickAddButton({
+  variantId,
+  countryCode,
+  className,
+}: {
+  variantId?: string;
+  countryCode: string;
+  className: string;
+}) {
+  const addToCart = useAddToCart();
+
+  const getLabel = () => {
+    if (addToCart.isPending) return <Loader2 className="animate-spin" />;
+    if (addToCart.isSuccess) return "Added!";
+    if (!variantId) return "Sold Out";
+    if (addToCart.isError) return "Couldn't add, retry";
+    return "Quick Add";
+  };
+
+  return (
+    <Button
+      type="button"
+      disabled={addToCart.isPending || !variantId}
+      onClick={(event) => {
+        // The card is a link
+        event.preventDefault();
+        if (variantId) addToCart.mutate({ variantId, countryCode });
+      }}
+      className={cn(
+        "rounded-full bg-ink font-semibold uppercase tracking-wider text-canvas hover:bg-charcoal",
+        className,
+      )}
+    >
+      {getLabel()}
+    </Button>
   );
 }

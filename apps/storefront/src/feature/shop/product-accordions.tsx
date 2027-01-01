@@ -1,19 +1,21 @@
+"use client";
+
 import { ChevronDown } from "lucide-react";
-import React from "react";
+import { useState } from "react";
 import { HttpTypes } from "@medusajs/types";
 import { getProductDetails } from "@lib/util/product";
 
 type Props = {
   product: HttpTypes.StoreProduct;
-  toggleAccordion: (key: string) => void;
-  openAccordions: Record<string, boolean>;
 };
 
-export const ProductAccordions = ({
-  product,
-  toggleAccordion,
-  openAccordions,
-}: Props) => {
+export const ProductAccordions = ({ product }: Props) => {
+  const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>(
+    { description: true },
+  );
+  const toggleAccordion = (key: string) =>
+    setOpenAccordions((prev) => ({ ...prev, [key]: !prev[key] }));
+
   const details = getProductDetails(product);
 
   const hasSpecs =
@@ -124,8 +126,8 @@ export const ProductAccordions = ({
         <p>
           We deliver across Bangladesh: within 24-48 hours in Dhaka and 2-4 days
           elsewhere. Same-day delivery is available in Dhaka for orders placed
-          before 1:00 PM. Returns are accepted within 30 days of receipt if the items
-          are unworn and tags remain intact.
+          before 1:00 PM. Returns are accepted within 30 days of receipt if the
+          items are unworn and tags remain intact.
         </p>
       ),
     },
@@ -135,26 +137,10 @@ export const ProductAccordions = ({
       content: (
         <p>
           Refunds will be processed back to your original payment method once
-          the returned item is inspected and approved. Customized player jerseys
-          (with custom name/number) are final sale and cannot be returned unless
-          there is a manufacturer defect.
+          the returned item is inspected and approved.
         </p>
       ),
     },
-    /*
-    {
-      key: "patchGuide",
-      title: "Don't Know How to Add Patch or Number and Name?",
-      content: (
-        <p>
-          To customize your jersey, select the player button or choose &quot;Patch
-          Only&quot;. If you want a custom name and number not listed, type it in
-          the text box exactly as you&apos;d like it to appear. You can also
-          specify any extra instructions in the order note field during checkout.
-        </p>
-      ),
-    },
-    */
   ];
 
   return (
@@ -164,6 +150,8 @@ export const ProductAccordions = ({
         return (
           <div key={tab.key} className="border-b border-hairline-soft py-4">
             <button
+              type="button"
+              aria-expanded={isOpen}
               onClick={() => toggleAccordion(tab.key)}
               className="flex w-full items-center justify-between text-left focus:outline-none cursor-pointer"
             >

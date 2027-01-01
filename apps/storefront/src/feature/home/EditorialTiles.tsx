@@ -1,44 +1,22 @@
-"use client";
-
+import type { StoreContent } from "@/config";
+import { contentLink } from "@lib/util/content-link";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 
-const TILES = [
-  {
-    title: "Anticipated Matchup",
-    caption: "El Clásico Kits — Shop the Rivalry",
-    query: "category=club-jerseys",
-    image:
-      "https://images.unsplash.com/photo-1518604666860-9ed391f76460?w=1000&q=80",
-  },
-  {
-    title: "The Playmakers",
-    caption: "Signature editions from top scorers",
-    query: "collection=best-sellers",
-    image:
-      "https://images.unsplash.com/photo-1552667466-07770ae110d0?w=1000&q=80",
-  },
-  {
-    title: "Champions of Europe",
-    caption: "UCL winners' collection",
-    query: "collection=retro-legends",
-    image:
-      "https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?w=1000&q=80",
-  },
-];
-
-export function EditorialTiles() {
-  const params = useParams();
-  const countryCode = (params?.countryCode as string) || "bd";
-
+export function EditorialTiles({
+  countryCode,
+  content,
+}: {
+  countryCode: string;
+  content: StoreContent["editorial_tiles"];
+}) {
   return (
     <section className="py-8">
       <div className="container-page grid gap-4 md:grid-cols-3 md:gap-6">
-        {TILES.map((t) => (
+        {content.items.map((t, i) => (
           <Link
-            key={t.title}
-            href={`/${countryCode}/shop?${t.query}`}
+            key={i}
+            {...contentLink(t.link, countryCode)}
             className="group relative aspect-[3/4] overflow-hidden bg-ink"
           >
             <Image

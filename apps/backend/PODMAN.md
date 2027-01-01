@@ -6,7 +6,7 @@ This guide outlines how to run the EZ-Commerce backend services (PostgreSQL, Red
 
 ## 1. Image Compatibility Audit
 
-All services defined in [`docker-compose.yml`](file:///d:/programming/personal/ez-commerce/apps/backend/docker-compose.yml) use standard OCI-compliant images from Docker Hub (`docker.io`). They are 100% compatible with Podman:
+All services defined in [`docker-compose.yml`](docker-compose.yml) use standard OCI-compliant images from Docker Hub (`docker.io`). They are 100% compatible with Podman:
 
 | Service | Docker Image | OCI / Podman Compatibility | Status |
 | :--- | :--- | :--- | :--- |

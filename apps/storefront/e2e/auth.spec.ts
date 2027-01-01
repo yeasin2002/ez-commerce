@@ -1,6 +1,7 @@
 import {
   addToCart,
   addToCartButton,
+  api,
   cartButton,
   createCart,
   createCustomer,
@@ -62,7 +63,7 @@ test("the register form rejects bad input and a used email (auth)", async ({
     "Last name is required",
     "Email is required",
     "Phone number is required",
-    "Password must be at least 6 characters long",
+    "Password must be at least 8 characters long",
   ]) {
     await expect(page.getByText(message)).toBeVisible();
   }
@@ -177,21 +178,9 @@ test("a signed-in customer skips the login page", async ({ page }) => {
   await expect(page).toHaveURL("/bd/account");
 });
 
-test("phone and email codes are only accepted by the backend (QF-05, 06, 08, 10)", async ({
+test("a new email code is refused without a sign-in (QF-08, 10)", async ({
   page,
 }) => {
-  await page.goto("/bd/verify-phone?phone=01711000111");
-  for (const code of ["0000", "123456"]) {
-    await page.getByPlaceholder("Verification code").fill(code);
-    await page.getByRole("button", { name: "Verify Phone" }).click();
-    await expect(page.getByText("Invalid verification code")).toBeVisible();
-    await expect(page.getByText("Verified!")).toHaveCount(0);
-  }
-  await page.getByRole("button", { name: "Resend Code?" }).click();
-  await expect(
-    page.getByText("Sending codes by phone isn't available yet."),
-  ).toBeVisible();
-
   await page.goto("/bd/verify-email?email=nobody@example.com");
   await page.getByRole("button", { name: "Resend Code?" }).click();
   await expect(
@@ -216,16 +205,25 @@ test("the email verification page doesn't claim an email was sent (QF-10)", asyn
   await expect(page.getByText(/code (we )?sent to/i)).toHaveCount(0);
 });
 
-test("the forgot password page doesn't claim an email was sent (QF-10)", async ({
+test("the forgot password page claims an email only when the store sends email (QF-10)", async ({
   page,
 }) => {
+  const { enabled } = await api("/store/email-status");
   await page.goto("/bd/forgot-password");
   await page.getByPlaceholder("Email address").fill(uniqueEmail());
   await page.getByRole("button", { name: "Send Reset Link" }).click();
   await expect(
-    page.getByRole("button", { name: "Enter Reset Token" }),
+    page.getByRole("heading", {
+      name: enabled ? "Check your email" : "Reset Requested",
+    }),
   ).toBeVisible();
-  await expect(page.getByText(/terminal|check your email/i)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Enter Reset Token" }),
+  ).toHaveCount(enabled ? 0 : 1);
+  await expect(page.getByText(/check your email/i)).toHaveCount(
+    enabled ? 1 : 0,
+  );
+  await expect(page.getByText(/terminal/i)).toHaveCount(0);
 });
 
 test("a login sent before the page is ready keeps the password out of the URL (security)", async ({

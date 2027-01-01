@@ -25,7 +25,6 @@ import Image from "next/image";
 const NAV = [
   { label: "Home", to: "/" },
   { label: "Shop", to: "/shop" },
-  // { label: "Collections", to: "/" },
   { label: "Contact", to: "/contact" },
 ];
 
@@ -76,10 +75,6 @@ export function Header() {
               alt={BRANDING.title}
               priority
             />
-
-            {/* <span className="font-display text-2xl tracking-wider">
-              FOOTY<span className="text-mute">STYLE</span>HUB
-            </span> */}
           </Link>
 
           <nav className="hidden flex-1 items-center justify-center gap-8 lg:flex">
@@ -98,6 +93,7 @@ export function Header() {
             <HeaderSearch className="hidden w-64 md:flex" />
             <Button
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label="Toggle dark mode"
               className="rounded-pill size-8 cursor-pointer"
             >
               {mounted && theme === "dark" ? (
@@ -164,7 +160,7 @@ export const MobileHeaderSheet = () => {
       >
         <SheetHeader className="border-b border-hairline-soft pb-5 text-left">
           <SheetTitle className="font-display text-2xl tracking-wider uppercase text-ink">
-            FOOTY<span className="text-mute">STYLE</span>HUB
+            {BRANDING.title}
           </SheetTitle>
           <SheetDescription className="sr-only">
             Mobile Navigation Menu

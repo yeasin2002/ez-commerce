@@ -8,7 +8,7 @@ export const categoriesApi = {
       {
         method: "GET",
         query: {
-          fields: "id,name,handle,products.thumbnail",
+          fields: "id,name,handle",
           limit: 100,
           ...queryParams,
         },

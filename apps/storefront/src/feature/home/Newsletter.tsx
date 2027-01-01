@@ -26,9 +26,13 @@ export function Newsletter() {
       setStatus("success");
       setMessage("Thank you for subscribing! You are now on the VIP list.");
       setEmail("");
-    } catch (err: any) {
+    } catch (err) {
       setStatus("error");
-      setMessage(err?.message || "Failed to subscribe. Please try again.");
+      setMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to subscribe. Please try again.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -52,12 +56,20 @@ export function Newsletter() {
           </p>
         </div>
 
-        <form className="flex flex-col gap-4" onSubmit={submitHandler}>
-          <label className="text-xs uppercase tracking-[0.2em] text-stone">
+        <form
+          method="post"
+          className="flex flex-col gap-4"
+          onSubmit={submitHandler}
+        >
+          <label
+            htmlFor="newsletter-email"
+            className="text-xs uppercase tracking-[0.2em] text-stone"
+          >
             Email address
           </label>
           <div className="flex h-14 items-center rounded-pill bg-canvas/10 pl-0 pr-2 ring-1 ring-canvas/20 focus-within:ring-canvas/60">
             <input
+              id="newsletter-email"
               type="email"
               required
               placeholder="you@somewhere.com"

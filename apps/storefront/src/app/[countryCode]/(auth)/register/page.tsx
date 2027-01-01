@@ -4,7 +4,9 @@ import { AuthInput } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { SocialLogin } from "@/feature/auth/social-auth";
 import { signup } from "@/lib/data/customer";
+import { WISHLIST_QUERY_KEY } from "@/lib/hooks/use-wishlist";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle,
   Lock,
@@ -17,6 +19,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { useForm } from "react-hook-form";
+import { newPasswordSchema } from "@lib/util/password";
 import * as z from "zod";
 
 // Form Validation Schema using Zod
@@ -28,7 +31,7 @@ const registerSchema = z.object({
     .min(1, "Email is required")
     .email("Please enter a valid email address"),
   phone: z.string().min(1, "Phone number is required"),
-  password: z.string().min(6, "Password must be at least 6 characters long"),
+  password: newPasswordSchema,
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -42,6 +45,7 @@ interface PageProps {
 export default function RegisterPage({ params }: PageProps) {
   const { countryCode } = use(params);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isVerificationRequired, setIsVerificationRequired] = useState(false);
@@ -80,9 +84,12 @@ export default function RegisterPage({ params }: PageProps) {
         setIsSubmitted(true);
         reset();
         setTimeout(() => {
-          router.push(`/${countryCode}/verify-email?email=${encodeURIComponent(data.email)}`);
+          router.push(
+            `/${countryCode}/verify-email?email=${encodeURIComponent(data.email)}`,
+          );
         }, 2000);
       } else {
+        queryClient.removeQueries({ queryKey: WISHLIST_QUERY_KEY });
         setIsSubmitted(true);
         reset();
         router.push(`/${countryCode}/account`);
@@ -122,7 +129,11 @@ export default function RegisterPage({ params }: PageProps) {
 
   return (
     <div>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 font-sans">
+      <form
+        method="post"
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-5 font-sans"
+      >
         {/* Header Title */}
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
@@ -180,7 +191,7 @@ export default function RegisterPage({ params }: PageProps) {
           {/* Password field */}
           <AuthInput
             type="password"
-            placeholder="Password (min 6 characters)"
+            placeholder="Password (min 8 characters)"
             icon={<Lock className="h-3.5 w-3.5" />}
             error={errors.password}
             disabled={isSubmitting}
@@ -212,6 +223,26 @@ export default function RegisterPage({ params }: PageProps) {
           </Button>
         </div>
 
+        <p className="text-[11px] text-muted-foreground text-center">
+          By creating an account, you agree to our{" "}
+          <Link
+            href={`/${countryCode}/terms-and-conditions`}
+            target="_blank"
+            className="text-foreground underline hover:no-underline transition-all"
+          >
+            Terms and Conditions
+          </Link>{" "}
+          and{" "}
+          <Link
+            href={`/${countryCode}/privacy-policy`}
+            target="_blank"
+            className="text-foreground underline hover:no-underline transition-all"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
+
         {/* Sign In Link */}
         <p className="text-xs text-muted-foreground text-center mt-4">
           Already have an account?{" "}
@@ -224,7 +255,7 @@ export default function RegisterPage({ params }: PageProps) {
         </p>
       </form>
 
-      <SocialLogin />
+      <SocialLogin countryCode={countryCode} />
     </div>
   );
 }

@@ -8,9 +8,9 @@ A modern, high-performance direct-to-consumer (DTC) e-commerce storefront built 
 
 - **Multi-Region & Localization**: Dynamic country code routing (`/[countryCode]/...`) with automatic edge-based country detection and currency handling.
 - **Modern Commerce UI**: Editorial, high-contrast monochrome design system with semantic accents, fluid typography, and brand-mandated pill-shaped buttons.
-- **Product Catalog & Discovery**: Product listing with dynamic filtering (category, price, size, color), search refinement, and rich product detail pages with variant selection.
-- **Cart & Checkout**: Slide-out cart drawer, dedicated cart page, free shipping progress indicator, promo code support, and multi-step checkout supporting Cash on Delivery & Stripe.
-- **Customer Portal & Auth**: Complete account center (order tracking, addresses, profile & avatar upload, security, notification settings) and auth flows (Login, Register, Forgot Password, OTP, Email/Phone Verification).
+- **Product Catalog & Discovery**: Product listing with dynamic filtering (category, price, size, in stock), search refinement, and rich product detail pages with variant selection.
+- **Cart & Checkout**: Slide-out cart drawer, dedicated cart page, promo code support, and multi-step checkout supporting Cash on Delivery and optional SSLCommerz online payment.
+- **Customer Portal & Auth**: Account center (order tracking, cancel/returns, addresses, profile, security) and auth flows (Login, Register, Forgot Password, Email Verification, optional Google and Facebook login on web).
 - **Native Mobile App (Capacitor 7)**: Hybrid native support on Android & iOS with native haptic feedback, safe area insets, status bar syncing, splash screen management, hardware back button routing, and mobile bottom navigation.
 - **Hybrid Data Layer**: Next.js Server Actions (`lib/data/`) for server-rendered data and mutations, paired with TanStack Query v5 (`lib/hooks/api/`) and URL query state (`nuqs`) for snappy client interactivity.
 
@@ -21,7 +21,7 @@ A modern, high-performance direct-to-consumer (DTC) e-commerce storefront built 
 | Category | Technology |
 |---|---|
 | **Framework** | [Next.js 16](https://nextjs.org/) (App Router) + [React 19](https://react.dev/) + React Compiler |
-| **Backend** | [Medusa v2](https://medusajs.com/) (`@medusajs/js-sdk` 2.17.x) |
+| **Backend** | [Medusa v2](https://medusajs.com/) (`@medusajs/js-sdk` 2.25.8) |
 | **Mobile Runtime** | [Capacitor 7](https://capacitorjs.com/) (Android & iOS) |
 | **Styling** | [Tailwind CSS v4](https://tailwindcss.com/) + OKLCH Design Tokens + [Radix UI](https://www.radix-ui.com/) |
 | **Data Fetching** | Next.js Server Actions + [TanStack React Query v5](https://tanstack.com/query) |
@@ -35,7 +35,7 @@ A modern, high-performance direct-to-consumer (DTC) e-commerce storefront built 
 
 ### Prerequisites
 
-- **Node.js**: v20+
+- **Node.js**: >= 22.22.0
 - **pnpm**: v11+
 - **Medusa Backend**: Running locally on `http://localhost:9000` (or configured remote URL)
 - **Android Studio / Xcode** (optional, for mobile native builds)
@@ -51,14 +51,15 @@ NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_your_medusa_publishable_key_here
 # Required: URL of your Medusa backend
 NEXT_PUBLIC_MEDUSA_BACKEND_URL=http://localhost:9000
 
-# Optional: Default country code for routing (defaults to gb or bn)
-NEXT_PUBLIC_DEFAULT_REGION=gb
+# Optional: Default country code for routing (defaults to bd)
+NEXT_PUBLIC_DEFAULT_REGION=bd
 
 # Optional: Storefront base URL
 NEXT_PUBLIC_BASE_URL=http://localhost:8000
 
-# Optional: Stripe publishable key for card payments
-NEXT_PUBLIC_STRIPE_KEY=
+# Optional: show the Google and Facebook buttons in a live build
+NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=false
+NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED=false
 ```
 
 ### 2. Run Development Server
@@ -134,7 +135,7 @@ adb reverse tcp:9000 tcp:9000
 src/
 ├── app/
 │   ├── [countryCode]/
-│   │   ├── (auth)/        # Login, Register, OTP, Forgot Password, Verification
+│   │   ├── (auth)/        # Login, Register, Forgot Password, Email Verification, Google callback
 │   │   ├── (checkout)/    # Multi-step checkout flow
 │   │   ├── (main)/        # Shop (PLP/PDP), Cart, Wishlist, Account portal, Contact
 │   │   └── page.tsx       # Homepage

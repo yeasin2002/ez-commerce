@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   countItems,
   formatOrderDate,
@@ -23,6 +24,10 @@ interface PageProps {
     countryCode: string;
   }>;
 }
+
+export const metadata: Metadata = {
+  title: "My Account",
+};
 
 export default async function AccountOverviewPage({ params }: PageProps) {
   const { countryCode } = await params;

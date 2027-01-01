@@ -7,8 +7,9 @@ import {
   type AddressForm,
   type CheckoutForm,
 } from "@/feature/checkout/schema";
-import { getCheckoutStep, PAYMENT_LABELS } from "@/feature/checkout/steps";
+import { getCheckoutStep, getSelectedProvider } from "@/feature/checkout/steps";
 import medusaError from "@lib/util/medusa-error";
+import { isOnlinePayment, PAYMENT_LABELS } from "@lib/util/payment";
 import { FetchError } from "@medusajs/js-sdk";
 import { HttpTypes } from "@medusajs/types";
 import { updateTag } from "next/cache";
@@ -30,15 +31,15 @@ import { getLocale } from "./locale-actions";
 // Checkout actions return errors instead of throwing, because Next.js hides the
 // message of a thrown server action error in production.
 export type CheckoutResult =
-  | { success: true; warning?: string }
-  | { success: false; error: string };
+  { success: true; warning?: string } | { success: false; error: string };
 
 // The API returns the cart's customer, but the SDK type leaves it out.
 type CartWithCustomer = HttpTypes.StoreCart & {
   customer?: { has_account?: boolean } | null;
 };
 
-const CART_MISSING = "Your cart is no longer available. Please reload the page.";
+const CART_MISSING =
+  "Your cart is no longer available. Please reload the page.";
 
 const failure = (error: unknown): { success: false; error: string } => {
   console.error("[Checkout]", error);
@@ -312,82 +313,32 @@ export async function selectPaymentProvider(
   return { success: true };
 }
 
-export async function applyPromotions(codes: string[]) {
+export async function applyPromotions(
+  codes: string[],
+): Promise<CheckoutResult> {
   const cartId = await getCartId();
+  if (!cartId) return { success: false, error: CART_MISSING };
 
-  if (!cartId) {
-    throw new Error("No existing cart found");
-  }
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
-
-  return sdk.store.cart
-    .update(cartId, { promo_codes: codes }, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts");
-      updateTag(cartCacheTag);
-
-      const fulfillmentCacheTag = await getCacheTag("fulfillment");
-      updateTag(fulfillmentCacheTag);
-    })
-    .catch(medusaError);
-}
-
-export async function applyGiftCard(code: string) {
-  //   const cartId = getCartId()
-  //   if (!cartId) return "No cartId cookie found"
-  //   try {
-  //     await updateCart(cartId, { gift_cards: [{ code }] }).then(() => {
-  //       revalidateTag("cart")
-  //     })
-  //   } catch (error: any) {
-  //     throw error
-  //   }
-}
-
-export async function removeDiscount(code: string) {
-  // const cartId = getCartId()
-  // if (!cartId) return "No cartId cookie found"
-  // try {
-  //   await deleteDiscount(cartId, code)
-  //   revalidateTag("cart")
-  // } catch (error: any) {
-  //   throw error
-  // }
-}
-
-export async function removeGiftCard(
-  codeToRemove: string,
-  giftCards: any[],
-  // giftCards: GiftCard[]
-) {
-  //   const cartId = getCartId()
-  //   if (!cartId) return "No cartId cookie found"
-  //   try {
-  //     await updateCart(cartId, {
-  //       gift_cards: [...giftCards]
-  //         .filter((gc) => gc.code !== codeToRemove)
-  //         .map((gc) => ({ code: gc.code })),
-  //     }).then(() => {
-  //       revalidateTag("cart")
-  //     })
-  //   } catch (error: any) {
-  //     throw error
-  //   }
-}
-
-export async function submitPromotionForm(
-  currentState: unknown,
-  formData: FormData,
-) {
-  const code = formData.get("code") as string;
   try {
-    await applyPromotions([code]);
-  } catch (e: any) {
-    return e.message;
+    await sdk.store.cart.update(
+      cartId,
+      { promo_codes: codes },
+      {},
+      { ...(await getAuthHeaders()) },
+    );
+  } catch (error) {
+    if (error instanceof FetchError && error.status === 400) {
+      return {
+        success: false,
+        error: "This promo code is invalid or has expired.",
+      };
+    }
+    return failure(error);
   }
+
+  updateTag(await getCacheTag("carts"));
+  updateTag(await getCacheTag("fulfillment"));
+  return { success: true };
 }
 
 async function saveDefaultAddress(form: AddressForm) {
@@ -496,17 +447,18 @@ export async function continueAsGuest(): Promise<CheckoutResult> {
 // Names the items that no longer have enough stock.
 async function describeStockProblem(cart: HttpTypes.StoreCart) {
   const items = cart.items ?? [];
-  const { products } = await sdk.client.fetch<HttpTypes.StoreProductListResponse>(
-    "/store/products",
-    {
-      query: {
-        id: items.map((item) => item.product_id),
-        limit: items.length,
-        fields: "id,*variants,+variants.inventory_quantity",
+  const { products } =
+    await sdk.client.fetch<HttpTypes.StoreProductListResponse>(
+      "/store/products",
+      {
+        query: {
+          id: items.map((item) => item.product_id),
+          limit: items.length,
+          fields: "id,*variants,+variants.inventory_quantity",
+        },
+        cache: "no-store",
       },
-      cache: "no-store",
-    },
-  );
+    );
   const variants = products.flatMap((product) => product.variants ?? []);
 
   const problems = items.flatMap((item) => {
@@ -532,6 +484,147 @@ async function describeStockProblem(cart: HttpTypes.StoreCart) {
     : null;
 }
 
+/** Why this cart can't be ordered yet, or null. The page refreshes to show the step to fix. */
+async function findCheckoutProblem(cart: CartWithCustomer, isOnline: boolean) {
+  if (cart.customer?.has_account && !(await retrieveCustomer())) {
+    // The refreshed page asks to sign in or continue as a guest.
+    updateTag(await getCacheTag("carts"));
+    return "Your session has expired.";
+  }
+
+  const options = await listCartShippingMethods(cart.id);
+  const providerId = getSelectedProvider(cart);
+  if (
+    getCheckoutStep(cart, options) < 4 ||
+    isOnlinePayment(providerId) !== isOnline
+  ) {
+    updateTag(await getCacheTag("carts"));
+    return "Your checkout details changed. Please review them again.";
+  }
+  return null;
+}
+
+/** Forgets the cart that became this order and opens the confirmation page. */
+async function showOrder(countryCode: string, orderId: string): Promise<never> {
+  await forgetOrderedCart();
+  redirect(`/${countryCode}/order/${orderId}/confirmed`);
+}
+
+async function forgetOrderedCart() {
+  await removeCartId();
+  updateTag(await getCacheTag("carts"));
+  updateTag(await getCacheTag("orders"));
+  updateTag(await getCacheTag("customers"));
+}
+
+/**
+ * Opens a payment page for the current cart. The order is placed once the payment is confirmed.
+ * Redirects to the order when the cart turns out to be paid already. When an earlier payment arrived
+ * but goes back, the customer has to confirm with `payAgain` first.
+ */
+export async function payOnline(
+  countryCode: string,
+  payAgain: boolean,
+): Promise<
+  | { success: true; paymentUrl: string }
+  | { success: false; error: string; canPayAgain?: boolean }
+> {
+  let orderId: string;
+
+  try {
+    const cart = await retrieveCart();
+    if (!cart) return { success: false, error: CART_MISSING };
+
+    if (!cart.completed_at) {
+      const problem =
+        (await findCheckoutProblem(cart, true)) ??
+        // Better to find out now than after the payment
+        (await describeStockProblem(cart));
+      if (problem) return { success: false, error: problem };
+    }
+
+    const result = await sdk.client.fetch<{
+      order_id: string | null;
+      redirect_url: string | null;
+      earlier_payment: "needs_refund" | "refunded" | null;
+    }>(`/store/carts/${cart.id}/online-payment`, {
+      method: "POST",
+      body: { country_code: countryCode, pay_again: payAgain },
+      headers: { ...(await getAuthHeaders()) },
+    });
+    if (result.earlier_payment) {
+      const refund =
+        result.earlier_payment === "refunded"
+          ? "We have sent that money back to you."
+          : "We will send that money back to you.";
+      return {
+        success: false,
+        error: `We received your earlier payment, but couldn't place your order with it. ${refund} If you still want these items, you can pay again now, or choose another payment method.`,
+        canPayAgain: true,
+      };
+    }
+    if (!result.order_id) {
+      return { success: true, paymentUrl: result.redirect_url! };
+    }
+    orderId = result.order_id;
+  } catch (error) {
+    return failure(error);
+  }
+
+  return showOrder(countryCode, orderId);
+}
+
+export type PaymentResult =
+  | { status: "completed"; orderId: string }
+  | {
+      status:
+        "waiting" | "failed" | "refund" | "refunded" | "unknown" | "error";
+    };
+
+/** Asks the backend, which asks the payment gateway, what became of a payment. */
+export async function confirmOnlinePayment(
+  paymentId: string,
+  wasStopped: boolean,
+): Promise<PaymentResult> {
+  let result: {
+    status: string;
+    order_id: string | null;
+    gateway_status: string;
+  };
+  try {
+    result = await sdk.client.fetch(
+      `/store/online-payments/${encodeURIComponent(paymentId)}/confirm`,
+      { method: "POST", cache: "no-store" },
+    );
+  } catch (error) {
+    if (error instanceof FetchError && error.status === 404) {
+      return { status: "unknown" };
+    }
+    console.error("[Checkout]", error);
+    return { status: "error" };
+  }
+
+  const { status, order_id, gateway_status } = result;
+  if (status === "completed" && order_id) {
+    // The browser may have another cart by now
+    const cart = await retrieveCart(undefined, "id,completed_at").catch(
+      () => null,
+    );
+    if (cart?.completed_at) await forgetOrderedCart();
+    return { status, orderId: order_id };
+  }
+  if (status === "needs_refund") return { status: "refund" };
+  if (status === "refunded") return { status };
+  if (
+    status !== "paid" &&
+    (gateway_status === "failed" ||
+      (gateway_status === "unknown" && wasStopped))
+  ) {
+    return { status: "failed" };
+  }
+  return { status: "waiting" };
+}
+
 /**
  * Places the order for the current cart and redirects to its confirmation page.
  * Completing the same cart again returns the same order, so a retry is safe.
@@ -551,21 +644,8 @@ export async function placeOrder(
     if (!cart) return { success: false, error: CART_MISSING };
 
     if (!cart.completed_at) {
-      if (cart.customer?.has_account && !(await retrieveCustomer())) {
-        // Refreshes the page, which then asks to sign in or continue as a guest.
-        updateTag(await getCacheTag("carts"));
-        return { success: false, error: "Your session has expired." };
-      }
-
-      const options = await listCartShippingMethods(cartId);
-      if (getCheckoutStep(cart, options) < 4) {
-        // Refreshes the page, which reopens the step that needs attention.
-        updateTag(await getCacheTag("carts"));
-        return {
-          success: false,
-          error: "Your checkout details changed. Please review them again.",
-        };
-      }
+      const problem = await findCheckoutProblem(cart, false);
+      if (problem) return { success: false, error: problem };
     }
 
     const result = await sdk.store.cart.complete(
@@ -578,19 +658,18 @@ export async function placeOrder(
     }
     orderId = result.order.id;
   } catch (error) {
-    if (cart && error instanceof FetchError && /inventory|stock/i.test(error.message)) {
+    if (
+      cart &&
+      error instanceof FetchError &&
+      /inventory|stock/i.test(error.message)
+    ) {
       const problem = await describeStockProblem(cart).catch(() => null);
       if (problem) return { success: false, error: problem };
     }
     return failure(error);
   }
 
-  await removeCartId();
-  updateTag(await getCacheTag("carts"));
-  updateTag(await getCacheTag("orders"));
-  updateTag(await getCacheTag("customers"));
-
-  redirect(`/${countryCode}/order/${orderId}/confirmed`);
+  return showOrder(countryCode, orderId);
 }
 
 /**

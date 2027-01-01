@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/sheet";
 import { signout } from "@/lib/data/customer";
 import { CART_QUERY_KEY } from "@/lib/hooks/api/use-cart";
+import { signOutWithWishlist } from "@/lib/hooks/use-wishlist";
 import { cn } from "@/lib/utils";
 import {
   IconDashboard,
@@ -82,7 +83,7 @@ export function Sidebar({ countryCode }: SidebarProps) {
       try {
         // Redirects to the login page, so the promise rejects with a redirect
         // error that the transition passes on to Next.js.
-        await signout(countryCode);
+        await signOutWithWishlist(queryClient, () => signout(countryCode));
       } finally {
         queryClient.setQueryData(CART_QUERY_KEY, null);
       }

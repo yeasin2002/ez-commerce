@@ -1,12 +1,18 @@
 "use server";
 
+import { LISTING_FIELDS } from "@lib/api/products";
 import { sdk } from "@lib/config";
+import { getProductLookup } from "@lib/util/product";
 import { OptionValueIds } from "@lib/util/product-option-filters";
 import { sortProducts } from "@lib/util/sort-products";
 import { HttpTypes } from "@medusajs/types";
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products";
+import { getCollectionByHandle } from "./collections";
 import { getAuthHeaders, getCacheOptions } from "./cookies";
 import { getRegion, retrieveRegion } from "./regions";
+
+const PRODUCT_FIELDS =
+  "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags,";
 
 type ProductListQueryParams = (HttpTypes.FindParams &
   HttpTypes.StoreProductListParams) & {
@@ -58,6 +64,7 @@ export const listProducts = async ({
 
   const next = {
     ...(await getCacheOptions("products")),
+    revalidate: 60,
   };
 
   return sdk.client
@@ -69,8 +76,7 @@ export const listProducts = async ({
           limit,
           offset,
           region_id: region?.id,
-          fields:
-            "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags,",
+          fields: PRODUCT_FIELDS,
           ...queryParams,
         },
         headers,
@@ -150,62 +156,62 @@ export const listProductsWithSort = async ({
   };
 };
 
-export const retrieveProduct = async (id: string, countryCode?: string) => {
-  let region: HttpTypes.StoreRegion | undefined | null;
+/** The first products of a collection, for homepage sections. */
+export const listCollectionProducts = async (
+  collectionHandle: string,
+  countryCode: string,
+  limit = 4,
+): Promise<HttpTypes.StoreProduct[]> => {
+  const collection = await getCollectionByHandle(collectionHandle);
+  if (!collection) return [];
 
-  if (countryCode) {
-    region = await getRegion(countryCode);
-  }
+  const { response } = await listProducts({
+    countryCode,
+    queryParams: {
+      collection_id: [collection.id],
+      fields: LISTING_FIELDS,
+      limit,
+    },
+  });
+  return response.products;
+};
 
-  const query: Record<string, any> = {
-    fields:
-      "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags",
-  };
-
-  if (region?.id) {
-    query.region_id = region.id;
-  }
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  };
-
-  const next = {
-    ...(await getCacheOptions(["products", id].join("-"))),
-  };
-
-  // Try retrieving by ID directly
-  try {
-    return await sdk.client
-      .fetch<{ product: HttpTypes.StoreProduct }>(`/store/products/${id}`, {
-        method: "GET",
-        query,
-        headers,
-        next,
-        cache: "force-cache",
-      })
-      .then(({ product }) => product);
-  } catch (error) {
-    // If that fails, try to fetch by handle
-    const productsRes = await sdk.client.fetch<{
-      products: HttpTypes.StoreProduct[];
-      count: number;
-    }>(`/store/products`, {
-      method: "GET",
-      query: {
-        ...query,
-        handle: id,
-        limit: 1,
+/** Every product of a category or collection, or of the whole store. */
+export const listAllProducts = async (
+  countryCode: string,
+  queryParams?: ProductListQueryParams,
+): Promise<HttpTypes.StoreProduct[]> => {
+  const products: HttpTypes.StoreProduct[] = [];
+  let pageParam: number | null = 1;
+  while (pageParam) {
+    const page: Awaited<ReturnType<typeof listProducts>> = await listProducts({
+      pageParam,
+      countryCode,
+      queryParams: {
+        fields: LISTING_FIELDS,
+        order: "id",
+        ...queryParams,
+        limit: 100,
       },
-      headers,
-      next,
-      cache: "force-cache",
     });
-
-    if (productsRes.products && productsRes.products.length > 0) {
-      return productsRes.products[0];
-    }
-
-    throw error;
+    products.push(...page.response.products);
+    pageParam = page.nextPage;
   }
+  return products;
+};
+
+/** Finds a product by its handle or ID. */
+export const retrieveProduct = async (
+  handleOrId: string,
+  countryCode: string,
+): Promise<HttpTypes.StoreProduct | null> => {
+  const { response } = await listProducts({
+    countryCode,
+    queryParams: {
+      ...getProductLookup(handleOrId),
+      fields: `${PRODUCT_FIELDS}*categories`,
+      limit: 1,
+    },
+  });
+  return response.products[0] ?? null;
 };

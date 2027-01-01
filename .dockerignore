@@ -1,0 +1,24 @@
+.git
+.github
+.agents
+.claude
+**/node_modules
+**/.next
+**/.medusa
+**/.turbo
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+
+# Only the package.json is needed, because pnpm-lock.yaml lists every app
+apps/storefront-template/*
+!apps/storefront-template/package.json
+
+apps/backend/integration-tests
+apps/backend/static
+apps/storefront/android
+apps/storefront/ios
+apps/storefront/e2e
+apps/storefront/playwright-report
+apps/storefront/test-results
+deploy

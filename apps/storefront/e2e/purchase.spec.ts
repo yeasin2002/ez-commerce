@@ -160,9 +160,10 @@ test("placing the same cart from two tabs creates one order (CHK-25)", async ({
   ).toBeVisible();
   // The second tab ends on the same order or explains itself. It never crashes.
   await expect(
-    secondTab
-      .getByRole("heading", { name: "Thank you for your order" })
-      .or(secondTab.getByRole("alert").filter({ hasText: /\w/ })),
+    secondTab.getByRole("heading", { name: "Thank you for your order" }).or(
+      // Next.js has its own alert outside of main.
+      secondTab.getByRole("main").getByRole("alert").filter({ hasText: /\w/ }),
+    ),
   ).toBeVisible();
   expect(findOrders(email)).toHaveLength(1);
 });

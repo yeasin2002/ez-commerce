@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import React from "react";
 import LoadError from "@/feature/checkout/LoadError";
-import { Header } from "@/feature/home/Header";
-import { Footer } from "@/feature/home/Footer";
 import { Sidebar } from "@/feature/account/sidebar";
 import { retrieveCustomer } from "@/lib/data/customer";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  description: "Your orders, addresses and account details.",
+  robots: { index: false },
+};
 
 interface AccountLayoutProps {
   children: React.ReactNode;
@@ -32,25 +36,13 @@ export default async function AccountLayout({
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      {/* Shared Navigation Header */}
-      <Header />
-
-      {/* Main Account Dashboard Shell */}
-      <main className="flex-1 container-page py-6 lg:py-12 animate-in fade-in duration-300">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
-          {/* Collapsible Responsive Sidebar */}
-          <div className="lg:col-span-3">
-            <Sidebar countryCode={countryCode} />
-          </div>
-
-          {/* Children Sub-pages Content Pane */}
-          <div className="lg:col-span-9">{children}</div>
+    <div className="container-page animate-in fade-in py-6 duration-300 lg:py-12">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-3">
+          <Sidebar countryCode={countryCode} />
         </div>
-      </main>
-
-      {/* Shared Footer */}
-      <Footer />
+        <div className="lg:col-span-9">{children}</div>
+      </div>
     </div>
   );
 }

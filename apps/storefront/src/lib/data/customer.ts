@@ -11,13 +11,17 @@ import {
   getCartId,
   getPendingCustomer,
   getPendingVerification,
+  getSocialLogin,
   removeAuthToken,
   removeCartId,
   removePendingCustomer,
   removePendingVerification,
+  removeSocialLogin,
   setAuthToken,
   setPendingCustomer,
   setPendingVerification,
+  setSocialLogin,
+  type SocialProvider,
 } from "./cookies";
 
 export type CustomerAuthState =
@@ -68,13 +72,10 @@ async function requestVerificationEmail(
         authorization: `Bearer ${token}`,
       },
     );
-    console.log(
-      `\x1b[32m[Storefront Auth]\x1b[0m Verification code requested for: \x1b[1m\x1b[36m${email}\x1b[0m`,
-    );
     return true;
   } catch (err) {
     console.warn(
-      `\x1b[33m[Storefront Auth Notice]\x1b[0m Verification request skipped/failed:`,
+      `[Storefront Auth Notice] Verification request skipped/failed:`,
       err instanceof Error ? err.message : String(err),
     );
     return false;
@@ -95,7 +96,7 @@ export const retrieveCustomer =
       .fetch<{ customer: CustomerWithOrders }>(`/store/customers/me`, {
         method: "GET",
         query: {
-          fields: "*orders",
+          fields: "+orders.id,+orders.is_draft_order",
         },
         headers,
         cache: "no-store",
@@ -126,11 +127,16 @@ export const changePassword = async (
   newPassword: string,
 ): Promise<CustomerActionResult> => {
   try {
-    await sdk.client.fetch("/store/customers/me/password", {
-      method: "POST",
-      headers: await getAuthHeaders(),
-      body: { current_password: currentPassword, new_password: newPassword },
-    });
+    const { token } = await sdk.client.fetch<{ token: string }>(
+      "/store/customers/me/password",
+      {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: { current_password: currentPassword, new_password: newPassword },
+      },
+    );
+    // Every older sign-in has stopped working, including the one used here
+    await setAuthToken(token);
     return { success: true, error: null };
   } catch (err) {
     return toActionError(err);
@@ -149,10 +155,6 @@ export async function signup(
     phone: (formData.get("phone") as string)?.trim(),
   };
 
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Registering customer account: \x1b[1m\x1b[36m${customerForm.email}\x1b[0m`,
-  );
-
   try {
     await sdk.auth.register("customer", "emailpass", {
       email: customerForm.email,
@@ -164,10 +166,12 @@ export async function signup(
     // is expected; the customer can log in to link a customer record.
     if (
       fetchError.statusText !== "Unauthorized" &&
-      !fetchError.message?.toLowerCase().includes("identity with email already exists") &&
+      !fetchError.message
+        ?.toLowerCase()
+        .includes("identity with email already exists") &&
       !String(error).toLowerCase().includes("already exists")
     ) {
-      console.error("\x1b[31m[Storefront Auth Register Error]\x1b[0m", error);
+      console.error("[Storefront Auth Register Error]", error);
       return { state: "error", error: fetchError.message || String(error) };
     }
   }
@@ -186,10 +190,6 @@ export async function login(
   const email = (formData.get("email") as string)?.trim().toLowerCase();
   const password = formData.get("password") as string;
 
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Logging in: \x1b[1m\x1b[36m${email}\x1b[0m`,
-  );
-
   return completeLogin(email, password);
 }
 
@@ -203,7 +203,7 @@ async function completeLogin(
   try {
     result = await sdk.auth.login("customer", "emailpass", { email, password });
   } catch (error) {
-    console.error("\x1b[31m[Storefront Auth Login Error]\x1b[0m", error);
+    console.error("[Storefront Auth Login Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return {
       state: "error",
@@ -227,16 +227,16 @@ async function completeLogin(
     "verification_required" in result &&
     result.verification_required
   ) {
-    console.log(
-      `\n\x1b[33m⚡ [Storefront Auth Verification Required]\x1b[0m for: \x1b[1m${email}\x1b[0m`,
-    );
     try {
       if ("token" in result && result.token) {
         await setPendingVerification({ email, token: result.token });
         await requestVerificationEmail(email, result.token);
       }
     } catch (err) {
-      console.warn("[Storefront Auth] Failed to trigger verification email:", err);
+      console.warn(
+        "[Storefront Auth] Failed to trigger verification email:",
+        err,
+      );
     }
     return { state: "verification_required", email };
   }
@@ -277,15 +277,21 @@ async function completeLogin(
         password,
       })) as string;
     } catch (error) {
-      console.error("\x1b[31m[Storefront Auth Profile Creation Error]\x1b[0m", error);
+      console.error("[Storefront Auth Profile Creation Error]", error);
       return { state: "error", error: String(error) };
     }
 
     await removePendingCustomer();
   }
 
-  await setAuthToken(token);
   await removePendingVerification();
+  await startSession(token);
+
+  return { state: "success" };
+}
+
+async function startSession(token: string) {
+  await setAuthToken(token);
 
   const customerCacheTag = await getCacheTag("customers");
   updateTag(customerCacheTag);
@@ -293,45 +299,129 @@ async function completeLogin(
   try {
     await transferCart();
   } catch (error) {
-    console.warn("\x1b[33m[Storefront Cart Transfer Warning]\x1b[0m", error);
+    console.warn("[Storefront Cart Transfer Warning]", error);
   }
-
-  console.log(`\x1b[32m✔ [Storefront Auth Success]\x1b[0m Authenticated \x1b[1m${email}\x1b[0m`);
-  return { state: "success" };
 }
 
-// Request password reset for a customer identifier (email)
-export async function requestPasswordReset(
-  email: string,
-): Promise<{ success: boolean; error?: string }> {
-  const normalizedEmail = email?.trim().toLowerCase();
+const PROVIDER_NAMES = { google: "Google", facebook: "Facebook" };
 
-  console.log("\n\x1b[35m============================================================\x1b[0m");
-  console.log(`\x1b[33m🔑 [PASSWORD RESET INITIATED]\x1b[0m for: \x1b[1m\x1b[36m${normalizedEmail}\x1b[0m`);
-  console.log("\x1b[90m(If no email service is hooked up yet, check the backend terminal for the generated reset token)\x1b[0m");
-  console.log("\x1b[35m============================================================\x1b[0m\n");
+// Returns the address of the sign-in page of Google or Facebook.
+export async function startSocialLogin(
+  provider: SocialProvider,
+  countryCode: string,
+  toCheckout: boolean,
+): Promise<{ location: string } | { error: string }> {
+  if (!/^[a-z]{2}$/.test(countryCode)) return { error: "Unknown country." };
+  if (!Object.hasOwn(PROVIDER_NAMES, provider)) {
+    return { error: "Unknown sign-in." };
+  }
 
   try {
+    const result = await sdk.auth.login("customer", provider, {});
+    if (typeof result === "object" && "location" in result) {
+      const state = new URL(result.location).searchParams.get("state")!;
+      await setSocialLogin({ provider, state, countryCode, toCheckout });
+      return { location: result.location };
+    }
+  } catch (error) {
+    console.error("[Social Login Error]", error);
+  }
+  return {
+    error: `${PROVIDER_NAMES[provider]} sign-in isn't available right now.`,
+  };
+}
+
+export type SocialLoginResult =
+  | { state: "error"; error?: string }
+  | { state: "success"; destination: string; passwordRemoved: boolean };
+
+// Finishes the login after Google or Facebook sends the customer back.
+export async function finishSocialLogin(
+  provider: SocialProvider,
+  code: string,
+  state: string,
+): Promise<SocialLoginResult> {
+  const pending = await getSocialLogin();
+  await removeSocialLogin();
+
+  // Only accepts the answer to a login that this browser started. Otherwise a
+  // prepared link could sign someone in to another person's account.
+  if (
+    !code ||
+    !pending ||
+    pending.provider !== provider ||
+    pending.state !== state
+  ) {
+    return { state: "error" };
+  }
+
+  try {
+    const token = await sdk.auth.callback("customer", provider, {
+      code,
+      state,
+    });
+    if (typeof token !== "string") return { state: "error" };
+
+    const headers = { authorization: `Bearer ${token}` };
+    const { password_removed } = await sdk.client.fetch<{
+      password_removed: boolean;
+    }>(`/store/customers/${pending.provider}`, { method: "POST", headers });
+
+    // The first token doesn't know the customer yet
+    const session = await sdk.auth.refresh(headers);
+    if (!("token" in session) || "mfa_required" in session) {
+      return { state: "error" };
+    }
+    await startSession(session.token);
+
+    return {
+      state: "success",
+      destination: `/${pending.countryCode}/${pending.toCheckout ? "checkout" : "account"}`,
+      passwordRemoved: password_removed,
+    };
+  } catch (error) {
+    console.error("[Social Login Error]", error);
+    // The store explains why an account can't be connected
+    const { status, message } = error as Partial<FetchError>;
+    return { state: "error", error: status === 400 ? message : undefined };
+  }
+}
+
+const isEmailEnabled = async () => {
+  const { enabled } = await sdk.client.fetch<{ enabled: boolean }>(
+    "/store/email-status",
+    { cache: "no-store" },
+  );
+  return enabled;
+};
+
+// Request password reset for a customer identifier (email).
+// `emailEnabled` tells whether the store can send the link at all.
+export async function requestPasswordReset(
+  email: string,
+  countryCode: string,
+): Promise<{ success: boolean; emailEnabled?: boolean; error?: string }> {
+  const normalizedEmail = email?.trim().toLowerCase();
+
+  try {
+    const emailEnabled = await isEmailEnabled();
     await sdk.auth.resetPassword("customer", "emailpass", {
       identifier: normalizedEmail,
+      metadata: { country_code: countryCode },
     });
-    return { success: true };
+    return { success: true, emailEnabled };
   } catch (error) {
-    console.error("\x1b[31m[Password Reset Request Error]\x1b[0m", error);
+    console.error("[Password Reset Request Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, error: message };
   }
 }
 
-// Reset password with token received via email/terminal
+// Reset password with the token from the emailed link
 export async function resetPasswordWithToken(
   token: string,
   newPassword: string,
 ): Promise<{ success: boolean; error?: string }> {
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Updating password with reset token...`,
-  );
-
   try {
     await sdk.auth.updateProvider(
       "customer",
@@ -341,10 +431,16 @@ export async function resetPasswordWithToken(
       },
       token.trim(),
     );
-    console.log(`\x1b[32m✔ [Password Reset Successful]\x1b[0m Password updated.`);
     return { success: true };
   } catch (error) {
-    console.error("\x1b[31m[Password Update Error]\x1b[0m", error);
+    if (error instanceof FetchError && error.status === 401) {
+      return {
+        success: false,
+        error:
+          "This reset link has expired or was already used. Please request a new one.",
+      };
+    }
+    console.error("[Password Update Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, error: message };
   }
@@ -356,16 +452,11 @@ export async function confirmEmailVerification(
 ): Promise<{ success: boolean; error?: string }> {
   const trimmedCode = code?.trim();
 
-  console.log(
-    `\n\x1b[35m[Storefront Auth]\x1b[0m Confirming verification code: \x1b[1m\x1b[33m${trimmedCode}\x1b[0m`,
-  );
-
   try {
     await sdk.auth.verification.confirm({ code: trimmedCode });
-    console.log(`\x1b[32m✔ [Verification Confirmed]\x1b[0m Code valid.`);
     return { success: true };
   } catch (error) {
-    console.error("\x1b[31m[Verification Confirm Error]\x1b[0m", error);
+    console.error("[Verification Confirm Error]", error);
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, error: message };
   }
@@ -375,7 +466,7 @@ export async function confirmEmailVerification(
 // blocked by verification, because the backend needs the token from that attempt.
 export async function resendVerificationCode(
   email: string,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; emailEnabled?: boolean; error?: string }> {
   const pending = await getPendingVerification();
 
   if (!pending || pending.email !== email?.trim().toLowerCase()) {
@@ -391,27 +482,11 @@ export async function resendVerificationCode(
   );
 
   return requested
-    ? { success: true }
+    ? { success: true, emailEnabled: await isEmailEnabled() }
     : {
         success: false,
         error: "We couldn't request a new code. Please sign in again.",
       };
-}
-
-// Verify phone code
-export async function verifyPhoneCode(
-  code: string,
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    await sdk.auth.verification.confirm({
-      code: code?.trim(),
-      code_provider: "phone",
-    });
-    return { success: true };
-  } catch (error) {
-    console.warn("\x1b[33m[Phone Verification Notice]\x1b[0m", error);
-    return { success: false, error: "Invalid verification code" };
-  }
 }
 
 export async function signout(countryCode: string) {

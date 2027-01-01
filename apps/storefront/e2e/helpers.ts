@@ -90,10 +90,10 @@ const API_DHAKA = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function api<T = any>(
   route: string,
-  options: { token?: string; body?: unknown } = {},
+  options: { token?: string; body?: unknown; method?: string } = {},
 ): Promise<T> {
   const response = await fetch(`${BACKEND}${route}`, {
-    method: options.body === undefined ? "GET" : "POST",
+    method: options.method ?? (options.body === undefined ? "GET" : "POST"),
     headers: {
       "content-type": "application/json",
       "x-publishable-api-key": PUBLISHABLE_KEY,
@@ -236,7 +236,7 @@ export async function createOrder(
   return order;
 }
 
-/** Orders in the database for an email. Read only. */
+/** Orders for an email. Reads the database, "medusa-backend" unless E2E_DATABASE is set. */
 export function findOrders(
   email: string,
 ): { id: string; display_id: number; status: string }[] {
@@ -251,7 +251,7 @@ export function findOrders(
         "-U",
         "postgres",
         "-d",
-        "medusa-backend",
+        process.env.E2E_DATABASE ?? "medusa-backend",
         "-At",
         "-c",
         sql,
@@ -284,7 +284,7 @@ export const header = (page: Page) => page.getByRole("banner");
 
 /** The cart button has no accessible name, only the item count as its text. */
 export const cartButton = (page: Page) =>
-  header(page).locator('button[aria-haspopup="dialog"]:not([aria-label])');
+  header(page).getByRole("button", { name: /^Shopping cart/ });
 
 /** The amount next to a label in a totals box. */
 export const amount = (page: Page, label: string | RegExp) =>

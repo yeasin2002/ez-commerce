@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Checkout } from "@/feature/checkout/Checkout";
 import { CheckoutMessage } from "@/feature/checkout/CheckoutMessage";
 import { PlaceOrderButton } from "@/feature/checkout/PlaceOrderButton";
@@ -6,6 +7,13 @@ import { retrieveCart } from "@lib/data/cart";
 import { retrieveCustomer } from "@lib/data/customer";
 import { listCartShippingMethods } from "@lib/data/fulfillment";
 import { listCartPaymentMethods } from "@lib/data/payment";
+
+export const metadata: Metadata = {
+  title: "Checkout",
+  description:
+    "Enter your address, choose a delivery method and place your order.",
+  robots: { index: false },
+};
 
 export default async function CheckoutPage({
   params,

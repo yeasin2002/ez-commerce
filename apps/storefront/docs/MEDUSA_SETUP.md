@@ -1,5 +1,9 @@
 # Medusa Storefront API Integration Setup
 
+> **Old notes.** To set up the project, follow [setup.md](../../../setup.md).
+
+> **Note:** This document describes the earlier `apps/web` setup. The active storefront lives in `apps/storefront`, runs on port `8000`, uses default region `bd`, and uses `src/proxy.ts` instead of `middleware.ts`.
+
 This document serves as an instruction manual for future AI agents, developers, or engineers to continue building and integrating the **EZ Commerce Web Storefront** (`apps/web`) with the **Medusa Backend**.
 
 ---
@@ -14,7 +18,7 @@ The following files and configurations have been successfully ported from `apps/
 - **[check-env-variables.ts](file:///c:/yeasin2002/experiments/ez-commerce/apps/web/check-env-variables.ts)**: Validates presence of necessary Medusa configuration keys at startup.
 - **[.env.local](file:///c:/yeasin2002/experiments/ez-commerce/apps/web/.env.local)**: Ported env vars targeting the Medusa backend:
   ```env
-  NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_b3cbe4f31ab219aa4b2777f4a1214d6bc93d667df9cd5e800b792a43cc1a1c48
+  NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_your_publishable_key_here
   NEXT_PUBLIC_MEDUSA_BACKEND_URL=http://localhost:9000
   NEXT_PUBLIC_DEFAULT_REGION=dk
   NEXT_PUBLIC_BASE_URL=http://localhost:3000

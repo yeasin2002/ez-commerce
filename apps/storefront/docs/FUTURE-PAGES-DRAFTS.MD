@@ -1,5 +1,7 @@
 # Future Storefront Features & Pages Roadmap
 
+> **Old plan.** Kept for background only. For what is done and what is left, see [docs/TODO.md](../../../docs/TODO.md).
+
 This document maps out the current status of the pages in `apps/storefront` and details the remaining pages and features needed to build a complete, direct-to-consumer (DTC) e-commerce storefront. It incorporates patterns, routes, and business logic from the reference `storefront-template` project, while adhering to the brand's bold, near-monochrome design rules.
 
 ---
@@ -26,13 +28,12 @@ These pages are already created in `apps/storefront/src/app` and contain layouts
 | **Account Orders** (`/account/orders`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(main)/account/orders/page.tsx) | Tabular past orders table list with view button triggers. |
 | **Order Details** (`/account/orders/details/[id]`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(main)/account/orders/details/[id]/page.tsx) | Vertical processing steps timeline grid, cost breakdown, and invoice summaries. |
 | **Account Security** (`/account/security`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(main)/account/security/page.tsx) | Form to update user password, toggles to toggle 2FA, and device sessions card. |
-| **Account Notifications** (`/account/notifications`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(main)/account/notifications/page.tsx) | Interactive read/unread filter logs and individual actions triggers. |
+| **Account Notifications** (`/account/notifications`) | Not present in current codebase | Removed / not implemented in `apps/storefront`. |
 | **Login** (`/login`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/login/page.tsx) | Customer sign-in page. |
 | **Register** (`/register`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/register/page.tsx) | Account creation form. |
 | **Forgot Password** (`/forgot-password`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/forgot-password/page.tsx) | Password recovery email form. |
-| **OTP Verification** (`/otp`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/otp/page.tsx) | One-Time Password verification boilerplate. |
+| **OTP Verification** (`/otp`) | Not present in current codebase | Removed; email verification uses `/verify-email`. |
 | **Verify Email** (`/verify-email`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/verify-email/page.tsx) | Email confirmation link landing page boilerplate. |
-| **Verify Phone** (`/verify-phone`) | [page.tsx](file:///c:/yeasin2002/experiments/ez-commerce/apps/storefront/src/app/[countryCode]/(auth)/verify-phone/page.tsx) | Phone confirmation landing page boilerplate. |
 
 ### 🔴 Missing Routes (To Be Created)
 These pages exist in the `storefront-template` reference project and must be built in `apps/storefront` to complete the customer journey.

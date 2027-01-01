@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import { PasswordForm } from "@/feature/account";
+
+export const metadata: Metadata = {
+  title: "Security Settings",
+};
 
 export default function SecuritySettingsPage() {
   return (
@@ -9,7 +14,8 @@ export default function SecuritySettingsPage() {
           Security Settings
         </h1>
         <p className="text-xs text-mute mt-1 font-sans">
-          Change your password and keep your account secure.
+          Changing your password signs you out on every other device. You stay
+          signed in here.
         </p>
       </div>
 

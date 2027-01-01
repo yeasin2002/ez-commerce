@@ -13,6 +13,14 @@ import {
   test,
 } from "./helpers";
 
+const INFO_PAGES = [
+  { path: "/shipping-policy", title: "Shipping Policy" },
+  { path: "/return-policy", title: "Return Policy" },
+  { path: "/about", title: "About Us" },
+  { path: "/terms-and-conditions", title: "Terms and Conditions" },
+  { path: "/privacy-policy", title: "Privacy Policy" },
+];
+const INFO_PATHS = INFO_PAGES.map(({ path }) => path);
 const GUEST_PAGES = [
   "",
   "/shop",
@@ -25,7 +33,7 @@ const GUEST_PAGES = [
   "/register",
   "/forgot-password",
   "/verify-email",
-  "/verify-phone",
+  ...INFO_PATHS,
 ];
 const ACCOUNT_PAGES = [
   "/account",
@@ -158,6 +166,56 @@ test("links of the header, footer and homepage open real pages", async ({
   expect(broken).toEqual([]);
 });
 
+for (const { path, title } of INFO_PAGES) {
+  test(`the footer opens the page ${title}`, async ({ page }) => {
+    await page.goto("/us/contact");
+    await page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: title })
+      .click();
+    await expect(page).toHaveURL(`/us${path}`);
+    await expect(page).toHaveTitle(new RegExp(title));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText([title]);
+    const links = await page
+      .getByRole("main")
+      .getByRole("link")
+      .evaluateAll((all) => all.map((a) => a.getAttribute("href")!));
+    expect(links.filter((href) => !/^\/us(\/|$)/.test(href))).toEqual([]);
+  });
+}
+
+test("the contact form links to the privacy policy and keeps its text", async ({
+  page,
+}) => {
+  await page.goto("/bd/contact");
+  await page.getByLabel("Your Message").fill("Where is my order?");
+  const popup = page.waitForEvent("popup");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Privacy Policy" })
+    .click();
+  const policy = await popup;
+  await expect(policy).toHaveURL("/bd/privacy-policy");
+  await expect(policy.getByRole("heading", { level: 1 })).toHaveText(
+    "Privacy Policy",
+  );
+  await expect(page.getByLabel("Your Message")).toHaveValue(
+    "Where is my order?",
+  );
+});
+
+test("registration links to the terms and the privacy policy", async ({
+  page,
+}) => {
+  await page.goto("/bd/register");
+  await expect(
+    page.getByRole("link", { name: "Terms and Conditions" }),
+  ).toHaveAttribute("href", "/bd/terms-and-conditions");
+  await expect(
+    page.getByRole("link", { name: "Privacy Policy" }),
+  ).toHaveAttribute("href", "/bd/privacy-policy");
+});
+
 test("no page promises free shipping or wrong delivery times (QF-18, 20)", async ({
   page,
 }) => {
@@ -169,6 +227,7 @@ test("no page promises free shipping or wrong delivery times (QF-18, 20)", async
     "/cart",
     "/checkout",
     "/contact",
+    ...INFO_PATHS,
   ]) {
     await visit(page, path);
     const text = await page.locator("body").innerText();
@@ -192,7 +251,7 @@ test("no mock person is prefilled in checkout (CHK-02, 19)", async ({
 });
 
 test("unknown pages and products say so", async ({ page }) => {
-  for (const path of ["/bd/otp", "/bd/does-not-exist"]) {
+  for (const path of ["/bd/otp", "/bd/verify-phone", "/bd/does-not-exist"]) {
     const response = await page.goto(path);
     expect(response!.status()).toBe(404);
   }

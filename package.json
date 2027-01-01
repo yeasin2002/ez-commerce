@@ -3,14 +3,14 @@
   "private": false,
   "packageManager": "pnpm@11.13.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.22.0"
   },
   "scripts": {
-    "dev": "pnpm -r dev",
-    "build": "pnpm -r build",
-    "start": "turbo start",
-    "lint": "turbo lint",
-    "test": "turbo test",
+    "dev": "pnpm -r --filter=!./apps/storefront-template dev",
+    "build": "pnpm -r --filter=!./apps/storefront-template build",
+    "start": "turbo start --filter=!./apps/storefront-template",
+    "lint": "turbo lint --filter=!./apps/storefront-template",
+    "test": "turbo test --filter=!./apps/storefront-template",
     "backend:seed": "turbo db:seed --filter=@dtc/backend",
     "backend:dev": "turbo dev --filter=@dtc/backend",
     "backend:podman:up": "turbo podman:up --filter=@dtc/backend",
@@ -18,7 +18,7 @@
     "storefront:dev": "turbo dev --filter=storefront"
   },
   "devDependencies": {
-    "@medusajs/eslint-plugin": "2.16.0",
+    "@medusajs/eslint-plugin": "2.25.8",
     "eslint": "^9.39.5",
     "jiti": "^2.7.0",
     "prettier": "^3.9.5",

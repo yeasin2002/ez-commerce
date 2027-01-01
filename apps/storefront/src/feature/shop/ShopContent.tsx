@@ -4,16 +4,18 @@ import { Button } from "@/components/ui/button";
 import { useRegion } from "@lib/hooks/api/use-regions";
 import { convertToLocale } from "@lib/util/money";
 import { X } from "lucide-react";
+import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import { ShopGrid, ProductSkeletonGrid } from "./ShopGrid";
 import { ShopToolbar } from "./ShopToolbar";
-import { useShopProducts } from "./use-shop-products";
+import { useShopProducts, type ShopScope } from "./use-shop-products";
 
 interface ShopContentProps {
   countryCode: string;
+  scope?: ShopScope;
 }
 
-export function ShopContent({ countryCode }: ShopContentProps) {
+export function ShopContent({ countryCode, scope }: ShopContentProps) {
   const [viewMode, setViewMode] = useQueryState(
     "view",
     parseAsString.withDefault("grid-4"),
@@ -35,14 +37,17 @@ export function ShopContent({ countryCode }: ShopContentProps) {
     isError,
     isRefetching,
     refetch,
-  } = useShopProducts(countryCode);
+  } = useShopProducts(countryCode, scope);
 
+  const otherCategories = categories.filter(
+    ({ id }) => id !== scope?.categoryId,
+  );
   const sortedProducts = [...products].sort((a, b) => {
     if (sortBy === "az") {
-      return a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name, "en");
     }
     if (sortBy === "za") {
-      return b.name.localeCompare(a.name);
+      return b.name.localeCompare(a.name, "en");
     }
     if (sortBy === "low-high") {
       return a.price - b.price;
@@ -174,21 +179,20 @@ export function ShopContent({ countryCode }: ShopContentProps) {
               </Button>
             )}
           </div>
-          {categories.length > 0 && (
+          {otherCategories.length > 0 && (
             <>
               <p className="mt-10 text-sm text-mute">Or browse a category</p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {categories.map((c) => (
+                {otherCategories.map((c) => (
                   <Button
                     key={c.id}
+                    asChild
                     variant="outline"
                     className="rounded-full"
-                    onClick={() => {
-                      clearFilters();
-                      setFilters({ category: c.handle });
-                    }}
                   >
-                    {c.name}
+                    <Link href={`/${countryCode}/categories/${c.handle}`}>
+                      {c.name}
+                    </Link>
                   </Button>
                 ))}
               </div>

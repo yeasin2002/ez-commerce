@@ -3,30 +3,20 @@
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
-import {
-  Calendar,
-  Minus,
-  Package,
-  Pencil,
-  Plus,
-  ShoppingBag,
-  Trash2,
-} from "lucide-react";
+import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-
-// Change this to false to see the cart with items!
+import { CartLoadError } from "./cart-load-error";
 import {
   useCart,
   useCartCurrency,
-  useUpdateLineItem,
-  useDeleteLineItem,
+  useCartQuantity,
 } from "@lib/hooks/api/use-cart";
 import { convertToLocale } from "@lib/util/money";
 import { useParams } from "next/navigation";
@@ -57,9 +47,8 @@ export const ShowCarts = () => {
   const params = useParams();
   const countryCode = (params?.countryCode as string) || "bd";
 
-  const { data: cart, isLoading } = useCart();
-  const updateLineItem = useUpdateLineItem();
-  const deleteLineItem = useDeleteLineItem();
+  const { data: cart, isLoading, isError, refetch } = useCart();
+  const { setQuantity, removeItem, isPending, error } = useCartQuantity();
 
   const items = cart?.items || [];
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
@@ -69,20 +58,15 @@ export const ShowCarts = () => {
   const formatCurrency = (amount: number) =>
     convertToLocale({ amount, currency_code: currencyCode });
 
-  const handleUpdateQty = (lineId: string, currentQty: number, delta: number) => {
-    const newQty = currentQty + delta;
-    if (newQty <= 0) {
-      deleteLineItem.mutate(lineId);
-    } else {
-      updateLineItem.mutate({ lineId, quantity: newQty });
-    }
-  };
-
-  const isCartEmpty = !isLoading && items.length === 0;
+  const hasLoadError = isError && !cart;
+  const isCartEmpty = !isLoading && !hasLoadError && items.length === 0;
 
   return (
     <Sheet>
-      <SheetTrigger className="relative flex h-10 w-10 items-center justify-center rounded-pill text-ink transition-colors hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink cursor-pointer">
+      <SheetTrigger
+        aria-label={`Shopping cart, ${totalItems} ${totalItems === 1 ? "item" : "items"}`}
+        className="relative flex h-10 w-10 items-center justify-center rounded-pill text-ink transition-colors hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink cursor-pointer"
+      >
         <ShoppingBag className="h-5 w-5" />
         {totalItems > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-ink px-1 text-[10px] font-semibold text-canvas">
@@ -105,7 +89,9 @@ export const ShowCarts = () => {
 
         {/* Scrollable Container */}
         <div className="flex-1 overflow-y-auto flex flex-col">
-          {isCartEmpty ? (
+          {hasLoadError ? (
+            <CartLoadError onRetry={() => refetch()} />
+          ) : isCartEmpty ? (
             /* Empty State */
             <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 text-center">
               <div className="mb-6 flex justify-center text-stone">
@@ -135,7 +121,8 @@ export const ShowCarts = () => {
                     item.product?.thumbnail ||
                     "https://images.unsplash.com/photo-1541002442297-50348f9757e5?w=300&q=80";
                   const title = item.product_title || item.title || "Product";
-                  const variantTitle = item.variant_title || item.variant?.title;
+                  const variantTitle =
+                    item.variant_title || item.variant?.title;
 
                   return (
                     <div key={item.id} className="p-6 flex gap-4 bg-canvas">
@@ -169,8 +156,11 @@ export const ShowCarts = () => {
                           {/* Quantity Selector */}
                           <div className="flex items-center border border-hairline-soft bg-cloud rounded-md overflow-hidden">
                             <button
-                              onClick={() => handleUpdateQty(item.id, item.quantity, -1)}
-                              disabled={updateLineItem.isPending || deleteLineItem.isPending}
+                              aria-label={`Decrease quantity of ${title}`}
+                              onClick={() =>
+                                setQuantity(item.id, item.quantity - 1)
+                              }
+                              disabled={isPending}
                               className="p-1 px-2.5 text-mute hover:text-ink transition-colors text-xs font-semibold cursor-pointer border-0 bg-transparent"
                             >
                               <Minus className="w-3 h-3" />
@@ -179,8 +169,11 @@ export const ShowCarts = () => {
                               {item.quantity}
                             </span>
                             <button
-                              onClick={() => handleUpdateQty(item.id, item.quantity, 1)}
-                              disabled={updateLineItem.isPending}
+                              aria-label={`Increase quantity of ${title}`}
+                              onClick={() =>
+                                setQuantity(item.id, item.quantity + 1)
+                              }
+                              disabled={isPending}
                               className="p-1 px-2.5 text-mute hover:text-ink transition-colors text-xs font-semibold cursor-pointer border-0 bg-transparent"
                             >
                               <Plus className="w-3 h-3" />
@@ -201,8 +194,8 @@ export const ShowCarts = () => {
                       {/* Delete Action */}
                       <div className="flex flex-col items-center justify-start gap-3 shrink-0 pt-0.5">
                         <button
-                          onClick={() => deleteLineItem.mutate(item.id)}
-                          disabled={deleteLineItem.isPending}
+                          onClick={() => removeItem(item.id)}
+                          disabled={isPending}
                           className="text-stone hover:text-sale transition-colors cursor-pointer border-0 bg-transparent"
                           aria-label="Remove item"
                         >
@@ -218,45 +211,39 @@ export const ShowCarts = () => {
         </div>
 
         {/* Footer */}
-        {!isCartEmpty && (
+        {items.length > 0 && (
           <div className="border-t border-hairline-soft bg-canvas shrink-0">
-            {/* Tabs for Order Notes / Shipping */}
-            <div className="flex border-b border-hairline-soft">
-              <button className="flex-1 py-3.5 flex justify-center items-center gap-2 text-xs font-medium border-r border-hairline-soft text-charcoal hover:bg-cloud/50 transition-colors cursor-pointer font-sans border-0 bg-transparent">
-                <Calendar className="w-4 h-4" />
-                <span>Add Note</span>
-              </button>
-              <button className="flex-1 py-3.5 flex justify-center items-center gap-2 text-xs font-medium text-charcoal hover:bg-cloud/50 transition-colors cursor-pointer font-sans border-0 bg-transparent">
-                <Package className="w-4 h-4" />
-                <span>Calculate Shipping</span>
-              </button>
-            </div>
-
             {/* Subtotal & Checkout */}
             <div className="p-6 space-y-4">
+              {error && (
+                <p role="alert" className="text-xs font-medium text-sale">
+                  {error}
+                </p>
+              )}
               <div className="flex items-center justify-between text-base font-bold text-ink font-sans">
                 <span>Subtotal</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
 
               <div className="flex flex-col gap-2.5">
-                <Link
-                  href={`/${countryCode}/cart`}
-                  className={cn(
-                    "w-full border border-black text-ink hover:bg-cloud rounded-pill py-4 font-semibold text-[14px] cursor-pointer font-sans text-center block",
-                  )}
-                >
-                  View Cart
-                </Link>
-
-                <Link
-                  href={`/${countryCode}/checkout`}
-                  className="w-full"
-                >
-                  <Button className="w-full bg-ink text-canvas hover:bg-charcoal rounded-pill py-5 font-semibold text-[14px] cursor-pointer font-sans">
-                    Checkout
+                {/* The header stays mounted, so its links close the drawer */}
+                <SheetClose asChild>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-12 w-full rounded-full border-ink text-[14px] font-semibold"
+                  >
+                    <Link href={`/${countryCode}/cart`}>View Cart</Link>
                   </Button>
-                </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Button
+                    asChild
+                    className="h-12 w-full rounded-full bg-ink text-[14px] font-semibold text-canvas hover:bg-charcoal"
+                  >
+                    <Link href={`/${countryCode}/checkout`}>Checkout</Link>
+                  </Button>
+                </SheetClose>
               </div>
             </div>
           </div>

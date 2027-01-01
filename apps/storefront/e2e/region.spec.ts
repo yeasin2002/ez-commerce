@@ -111,7 +111,7 @@ test("a cart with delivery moves to the new country without it (DIS-21, 23, CHK-
 
   await page.waitForURL("/us/cart");
   await expect(amount(page, "Shipping")).toHaveText("Calculated at checkout");
-  await expect(page.getByText(/BDT/)).toHaveCount(0);
+  await expect(page.getByRole("main").getByText(/BDT/)).toHaveCount(0);
   const { cart } = await api(
     `/store/carts/${cartId}?fields=currency_code,total,item_total,*shipping_methods`,
   );
@@ -198,7 +198,7 @@ for (const [country, wanted, unwanted] of [
     await page.goto(`/${country}/cart`);
     await expect(amount(page, "Total")).toHaveCount(0);
     await expect(amount(page, /^Subtotal \(/)).toHaveText(wanted);
-    await expect(page.getByText(unwanted)).toHaveCount(0);
+    await expect(page.getByRole("main").getByText(unwanted)).toHaveCount(0);
     await page.goto(`/${country}/shop/${TIGERS}`);
     await page
       .getByRole("button", { name: "Add to Cart", exact: true })

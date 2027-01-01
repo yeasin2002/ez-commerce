@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import { retrieveCustomer } from "@lib/data/customer";
 import { redirect } from "next/navigation";
 import React from "react";
+
+export const metadata: Metadata = {
+  title: "Create an Account",
+  description:
+    "Create an account to follow your orders and save your addresses.",
+};
 
 export default async function RegisterLayout({
   children,

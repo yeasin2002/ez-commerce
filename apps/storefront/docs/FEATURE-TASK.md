@@ -1,5 +1,7 @@
 # EZ Commerce — Comprehensive Feature Architecture & Roadmap Tasklist
 
+> **Old plan.** Kept for background only. For what is done and what is left, see [docs/TODO.md](../../../docs/TODO.md).
+
 > **Document Version**: 2.0.0  
 > **Target Stack**: Medusa v2 (`@medusajs/medusa` 2.x) Backend + Next.js 16 App Router Storefront + PostgreSQL + Redis  
 > **Brand Direction**: High-contrast, bold Black-and-White aesthetic, pill-shaped UI (`rounded-full` buttons), performance-first DTC architecture.

@@ -92,12 +92,43 @@ export const useDeleteLineItem = () => {
   });
 };
 
+/** Changing quantities, shared by the cart page and the cart drawer. */
+export const useCartQuantity = () => {
+  const update = useUpdateLineItem();
+  const remove = useDeleteLineItem();
+
+  const removeItem = (lineId: string) => {
+    update.reset();
+    remove.mutate(lineId);
+  };
+  const setQuantity = (lineId: string, quantity: number) => {
+    if (quantity <= 0) return removeItem(lineId);
+    remove.reset();
+    update.mutate({ lineId, quantity });
+  };
+
+  let error: string | null = null;
+  if (update.isError) {
+    error = "Couldn't change the quantity. There may not be enough stock.";
+  } else if (remove.isError) {
+    error = "Couldn't remove the item. Please try again.";
+  }
+
+  return {
+    setQuantity,
+    removeItem,
+    isPending: update.isPending || remove.isPending,
+    error,
+  };
+};
+
 export const useApplyPromotion = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (promoCode: string) => {
-      await serverApplyPromotions([promoCode]);
+      const result = await serverApplyPromotions([promoCode]);
+      if (!result.success) throw new Error(result.error);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });

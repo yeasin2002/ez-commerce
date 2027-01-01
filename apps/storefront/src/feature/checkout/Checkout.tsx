@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { continueAsGuest } from "@lib/data/cart";
 import { CART_QUERY_KEY } from "@lib/hooks/api/use-cart";
+import { WISHLIST_QUERY_KEY } from "@lib/hooks/use-wishlist";
 import { HttpTypes } from "@medusajs/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { Banknote, RefreshCw, ShieldCheck } from "lucide-react";
@@ -82,6 +83,8 @@ export function Checkout({
       try {
         const result = await continueAsGuest();
         setWarning(result.success ? null : result.error);
+        // Loaded from the account that was just left
+        queryClient.removeQueries({ queryKey: WISHLIST_QUERY_KEY });
         goToNextStep();
       } catch {
         setWarning("We couldn't switch to guest checkout. Please try again.");
@@ -182,6 +185,7 @@ export function Checkout({
 
           <StepCard title="Payment Method" {...stepProps(3)}>
             <PaymentStep
+              cart={cart}
               providers={providers}
               selectedId={providerId}
               onSaved={goToNextStep}

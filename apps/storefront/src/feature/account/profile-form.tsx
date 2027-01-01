@@ -63,6 +63,7 @@ export function ProfileForm({ fullName, phone, email }: ProfileFormProps) {
 
   return (
     <form
+      method="post"
       onSubmit={handleSubmit(onSubmit)}
       noValidate
       className="max-w-2xl space-y-5"

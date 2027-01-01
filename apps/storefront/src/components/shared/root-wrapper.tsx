@@ -8,7 +8,13 @@ import { BottomNav } from "./bottom-nav";
 import { MobileInitializer } from "./mobile-initializer";
 
 export const RootWrapper = ({ children }: { children: React.ReactNode }) => {
-  const [queryClient] = React.useState(() => new QueryClient());
+  const [queryClient] = React.useState(
+    () =>
+      new QueryClient({
+        // Keeps the browser from loading server-rendered data a second time
+        defaultOptions: { queries: { staleTime: 1000 * 60 } },
+      }),
+  );
 
   return (
     <>

@@ -3,12 +3,20 @@ import type { Metadata, Viewport } from "next";
 
 import { RootWrapper } from "@/components/shared/root-wrapper";
 import { BRANDING } from "@/config";
+import { SITE_URL } from "@/config/site";
 import { fontVariables } from "@/lib/font";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: BRANDING.title,
-  description: BRANDING.description,
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${BRANDING.title} | ${BRANDING.slogan}`,
+    template: `%s | ${BRANDING.title}`,
+  },
+  description:
+    "Shop best sellers and new arrivals in every category. Delivery across Bangladesh with Cash on Delivery.",
+  // The address of each page without its query, so filters don't count as pages
+  alternates: { canonical: "./" },
 };
 
 export const viewport: Viewport = {
