@@ -22,7 +22,7 @@ EZ Commerce follows a strict editorial identity:
 | **Storefront App** | Next.js 16.4 (App Router), React 19, Tailwind CSS v4, Lucide & Tabler Icons, Radix UI |
 | **Headless Backend** | Medusa v2 (2.25.x), Medusa Dashboard, Medusa Admin SDK |
 | **Database** | PostgreSQL v15+ |
-| **Integrations** | Cash on Delivery (COD); optional SSLCommerz, Steadfast, SMTP, Google login, Sentry |
+| **Integrations** | Cash on Delivery (COD); optional SSLCommerz, Steadfast, SMTP, Google and Facebook login, Sentry |
 
 ---
 
@@ -43,12 +43,14 @@ ez-commerce/
 │   │   ├── src/
 │   │   │   ├── app/         # Dynamic [countryCode] regional routing
 │   │   │   ├── components/  # ui/ (shadcn primitives) & shared/ UI components
-│   │   │   ├── feature/     # Page-specific feature layouts (home, shop)
+│   │   │   ├── feature/     # Page-specific feature layouts (home, shop, checkout, account)
 │   │   │   └── lib/
 │   │   │       ├── data/    # Server Actions containing Medusa SDK calls
 │   │   │       └── config.ts# Medusa SDK client instance
 │   │   └── package.json
 │   └── storefront-template/ # Reference template (Read-only)
+├── deploy/                  # Docker Compose setup for the live store
+├── docs/                    # Project documentation
 ├── turbo.json               # Turborepo task pipeline configuration
 ├── pnpm-workspace.yaml      # Monorepo workspaces definition
 └── package.json             # Root monorepo scripts & dependencies
@@ -59,15 +61,15 @@ ez-commerce/
 ## ✨ Features
 
 ### Customer Experience
-- **Regional Routing**: Automatic country code prefix routing (e.g., `/us/shop`, `/bd/shop`) backed by custom middleware region detection.
+- **Regional Routing**: Automatic country code prefix routing (e.g., `/bd/shop`), with region detection in `src/proxy.ts`.
 - **Product Discovery**: Clean homepage layout featuring hero banners, grid carousels, category collections, global search, filtering, and sorting.
 - **Shopping Cart**: Fully functional cart management with support for promo/coupon discount codes.
 - **Multi-Step Checkout**: Guest or registered user checkout flows, with Cash on Delivery and optional SSLCommerz online payment (bKash, Nagad, Rocket, cards).
-- **Customer Accounts**: Secure customer authentication (plus optional Google login on web), order history, package tracking, self-service cancel/returns, addresses, verified-purchase reviews, and account-synced wishlists.
+- **Customer Accounts**: Secure customer authentication (plus optional Google and Facebook login on web), order history, package tracking, self-service cancel/returns, addresses, verified-purchase reviews, and account-synced wishlists.
 
 ### Merchant & Admin Panel
 - **Medusa v2 Admin Dashboard**: Built-in visual interface for processing orders, adding/editing products, customizing regions, and tracking customers.
-- **Custom Admin Widgets**: Extensible UI components for customizing and monitoring business logic.
+- **Custom Admin Pages**: Store content, messages, reviews, online payments and newsletter, plus Steadfast and payment boxes on the order page.
 
 ---
 

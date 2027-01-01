@@ -13,6 +13,7 @@
 | [SOCIAL-LOGIN-SETUP.md](SOCIAL-LOGIN-SETUP.md) | Owner | How do I get the Google and Facebook keys? |
 | [SMS-GUIDE.md](SMS-GUIDE.md) | Owner, developers | Which SMS company, what does it cost, and how is it built? (not built yet) |
 | [Capacitor-Guide.md](Capacitor-Guide.md) | Developers | How does the phone app work? |
+| [AGENTS.md](../AGENTS.md), and one in [backend](../apps/backend/AGENTS.md) and [storefront](../apps/storefront/AGENTS.md) | AI | What does an AI session read by itself at the start? |
 | [deploy/README.md](../deploy/README.md) | Developers | How do I put the store online, update it and restore a backup? |
 
 **More**

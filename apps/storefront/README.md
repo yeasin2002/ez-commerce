@@ -8,9 +8,9 @@ A modern, high-performance direct-to-consumer (DTC) e-commerce storefront built 
 
 - **Multi-Region & Localization**: Dynamic country code routing (`/[countryCode]/...`) with automatic edge-based country detection and currency handling.
 - **Modern Commerce UI**: Editorial, high-contrast monochrome design system with semantic accents, fluid typography, and brand-mandated pill-shaped buttons.
-- **Product Catalog & Discovery**: Product listing with dynamic filtering (category, price, size, color), search refinement, and rich product detail pages with variant selection.
+- **Product Catalog & Discovery**: Product listing with dynamic filtering (category, price, size, in stock), search refinement, and rich product detail pages with variant selection.
 - **Cart & Checkout**: Slide-out cart drawer, dedicated cart page, promo code support, and multi-step checkout supporting Cash on Delivery and optional SSLCommerz online payment.
-- **Customer Portal & Auth**: Account center (order tracking, cancel/returns, addresses, profile, security) and auth flows (Login, Register, Forgot Password, Email Verification, optional Google login on web).
+- **Customer Portal & Auth**: Account center (order tracking, cancel/returns, addresses, profile, security) and auth flows (Login, Register, Forgot Password, Email Verification, optional Google and Facebook login on web).
 - **Native Mobile App (Capacitor 7)**: Hybrid native support on Android & iOS with native haptic feedback, safe area insets, status bar syncing, splash screen management, hardware back button routing, and mobile bottom navigation.
 - **Hybrid Data Layer**: Next.js Server Actions (`lib/data/`) for server-rendered data and mutations, paired with TanStack Query v5 (`lib/hooks/api/`) and URL query state (`nuqs`) for snappy client interactivity.
 
@@ -57,8 +57,9 @@ NEXT_PUBLIC_DEFAULT_REGION=bd
 # Optional: Storefront base URL
 NEXT_PUBLIC_BASE_URL=http://localhost:8000
 
-# Optional: Stripe publishable key for card payments
-NEXT_PUBLIC_STRIPE_KEY=
+# Optional: show the Google and Facebook buttons in a live build
+NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=false
+NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED=false
 ```
 
 ### 2. Run Development Server
