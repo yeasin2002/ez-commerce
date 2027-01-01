@@ -166,5 +166,85 @@ medusaIntegrationTestRunner({
       expect(await loginFrom("198.51.100.200", "user", email)).toBe(429);
       expect(await loginFrom("198.51.100.200", "user", "other@example.com")).toBe(401);
     });
+
+    const send = async (route: string, data: object) => {
+      const [method, url] = route.split(" ");
+      return (await api.request({ ...config(), method, url, data })).status;
+    };
+
+    // Medusa accepts all of these as the same login
+    it.each([
+      [
+        "customer",
+        [
+          "GET /auth/customer/emailpass",
+          "HEAD /auth/customer/emailpass",
+          "POST /auth/%63ustomer/emailpass",
+          "POST /auth/customer/%65mailpass",
+          "POST /AUTH/customer/emailpass/",
+          "POST /auth/customer/emailpass/register",
+        ],
+      ],
+      [
+        "user",
+        [
+          "GET /auth/user/emailpass",
+          "HEAD /auth/user/emailpass",
+          "POST /auth/%75ser/emailpass",
+          "POST /auth/user/%65mailpass",
+          "POST /AUTH/user/emailpass/",
+          "POST /auth/user/emailpass/register",
+          "POST /auth/other/emailpass",
+          "POST /auth/Customer/emailpass",
+        ],
+      ],
+    ])("counts every way to guess the password of a %s", async (actor, routes) => {
+      const email = `ways-${actor}@example.com`;
+      // Without a customer or user, registering again also tells whether the password is right
+      await post(`/auth/${actor}/emailpass/register`, { email, password: PASSWORD });
+      const guess = { email, password: "guess" };
+      for (let i = 0; i < 10; i++) {
+        const route = routes[i % routes.length];
+        expect([route, await send(route, guess)]).toEqual([route, 401]);
+      }
+      for (const route of routes) {
+        expect([route, await send(route, { email, password: PASSWORD })]).toEqual([route, 429]);
+      }
+    });
+
+    it("has no other addresses that check a password", async () => {
+      const email = "addresses@example.com";
+      await createAdmin(email);
+      for (const url of [
+        "/auth//user/emailpass",
+        "/auth/user//emailpass",
+        "/auth/user/%2565mailpass",
+        "/auth/user/EMAILPASS",
+        "/auth/user/emailpass%20",
+        "/auth/user/emailpass/callback",
+        "/auth/emailpass/user",
+      ]) {
+        const status = await send(`POST ${url}`, { email, password: PASSWORD });
+        expect([url, status >= 400 && status !== 429]).toEqual([url, true]);
+      }
+    });
+
+    it("counts every way to ask for a reset link", async () => {
+      for (const [actor, ...others] of [
+        ["customer", "%63ustomer"],
+        ["user", "%75ser", "other"],
+      ]) {
+        const body = { identifier: `reset-${actor}@example.com` };
+        for (let i = 0; i < 5; i++) {
+          expect(await send(`POST /auth/${actor}/emailpass/reset-password`, body)).toBe(201);
+        }
+        for (const url of [
+          `/auth/${actor}/%65mailpass/reset-password`,
+          ...others.map((other) => `/auth/${other}/emailpass/reset-password/`),
+        ]) {
+          expect([url, await send(`POST ${url}`, body)]).toEqual([url, 429]);
+        }
+      }
+    });
   },
 });
