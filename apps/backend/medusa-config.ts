@@ -50,22 +50,43 @@ const redisModules: ModuleConfigs = redisUrl
     }
   : {}
 
-const googleLoginModules: ModuleConfigs = process.env.GOOGLE_CLIENT_ID
+const socialLoginProviders = [
+  ...(process.env.GOOGLE_CLIENT_ID
+    ? [
+        {
+          resolve: "@medusajs/medusa/auth-google",
+          id: "google",
+          options: {
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            callbackUrl: process.env.GOOGLE_CALLBACK_URL,
+          },
+        },
+      ]
+    : []),
+  ...(process.env.FACEBOOK_CLIENT_ID
+    ? [
+        {
+          resolve: "./src/modules/facebook_auth",
+          id: "facebook",
+          options: {
+            clientId: process.env.FACEBOOK_CLIENT_ID,
+            clientSecret: process.env.FACEBOOK_CLIENT_SECRET,
+            callbackUrl: process.env.FACEBOOK_CALLBACK_URL,
+          },
+        },
+      ]
+    : []),
+]
+
+const socialLoginModules: ModuleConfigs = socialLoginProviders.length
   ? {
       [Modules.AUTH]: {
         resolve: "@medusajs/medusa/auth",
         options: {
           providers: [
             { resolve: "@medusajs/medusa/auth-emailpass", id: "emailpass" },
-            {
-              resolve: "@medusajs/medusa/auth-google",
-              id: "google",
-              options: {
-                clientId: process.env.GOOGLE_CLIENT_ID,
-                clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-                callbackUrl: process.env.GOOGLE_CALLBACK_URL,
-              },
-            },
+            ...socialLoginProviders,
           ],
         },
       },
@@ -95,7 +116,7 @@ module.exports = defineConfig({
   },
   modules: {
     ...redisModules,
-    ...googleLoginModules,
+    ...socialLoginModules,
     newsletter: {
       resolve: "./src/modules/newsletter",
     },

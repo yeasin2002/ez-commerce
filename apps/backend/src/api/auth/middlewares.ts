@@ -78,12 +78,12 @@ export const authMiddlewares: MiddlewareRoute[] = [
     matcher,
     middlewares: [rejectOldTokens],
   })),
-  {
-    matcher: "/store/customers/google",
-    method: "POST",
-    // A first Google login has no customer yet
+  ...["/store/customers/google", "/store/customers/facebook"].map((matcher) => ({
+    matcher,
+    method: "POST" as const,
+    // A first login with Google or Facebook has no customer yet
     middlewares: [authenticate("customer", "bearer", { allowUnregistered: true })],
-  },
+  })),
   {
     matcher: "/store/customers/me/password",
     method: "POST",

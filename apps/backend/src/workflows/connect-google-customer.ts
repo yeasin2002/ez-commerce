@@ -13,6 +13,7 @@ import {
   updateCustomersWorkflow,
 } from "@medusajs/medusa/core-flows";
 import { PASSWORD_PROVIDER } from "../utils/password-session";
+import { FACEBOOK_PROVIDER } from "./connect-facebook-customer";
 import { detachCustomerStep } from "./remove-customer-logins";
 
 export const GOOGLE_PROVIDER = "google";
@@ -46,6 +47,26 @@ const findGoogleCustomerStep = createStep(
           { email, has_account: true },
           { relations: ["addresses"] }
         );
+
+    // Facebook doesn't say whether it confirmed the address, so this account may be a stranger's
+    const logins = customer
+      ? await container
+          .resolve(Modules.AUTH)
+          .listAuthIdentities(
+            { app_metadata: { customer_id: customer.id } },
+            { relations: ["provider_identities"], take: null }
+          )
+      : [];
+    if (
+      logins.some(({ provider_identities }) =>
+        provider_identities?.some(({ provider }) => provider === FACEBOOK_PROVIDER)
+      )
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "You already have an account that uses Facebook. Please log in with Facebook."
+      );
+    }
 
     return new StepResponse({
       isConnected,
