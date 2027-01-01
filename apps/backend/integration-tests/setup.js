@@ -11,6 +11,7 @@ process.env.REDIS_URL = "";
 process.env.SMTP_HOST = "";
 // Optional services stay off unless a test turns them on.
 process.env.GOOGLE_CLIENT_ID = "";
+process.env.FACEBOOK_CLIENT_ID = "";
 process.env.SENTRY_DSN = "";
 process.env.SSLCOMMERZ_STORE_ID = "";
 process.env.STEADFAST_API_KEY = "";
