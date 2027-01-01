@@ -212,6 +212,49 @@ medusaIntegrationTestRunner({
       expect((await loginWithPassword(email)).status).toBe(401);
     });
 
+    it("leaves the admin login of staff alone when they use Google at the shop", async () => {
+      const email = "staff-shopper@example.com";
+      const account = await register(email);
+      await addDetails(account.token);
+      await getContainer().resolve(Modules.AUTH).updateAuthIdentities({
+        id: claims(account.token).auth_identity_id,
+        app_metadata: { user_id: "user_1" },
+      });
+
+      const { token, passwordRemoved } = await signIn(profile(email));
+      expect(passwordRemoved).toBe(false);
+      const { customer } = (await me(token)).data;
+      expect(customer).toMatchObject({ id: account.id, first_name: "Stranger" });
+      expect(customer.addresses).toHaveLength(1);
+      expect((await post("/auth/user/emailpass", { email, password: PASSWORD })).status).toBe(200);
+    });
+
+    it("never makes someone with a Google account staff", async () => {
+      const email = "intruder@example.com";
+      const { location, state } = await startLogin();
+      const code = google.signIn(location, profile(email));
+      const query = new URLSearchParams({ code, state });
+      const asStaff = await get(`/auth/user/google/callback?${query}`);
+      const { token } = asStaff.data;
+      const created = await post("/auth/google/user", {}, token);
+      const users = await getContainer().resolve(Modules.USER).listUsers({ email });
+      expect({ login: asStaff.status, created: created.status, users: users.length }).toEqual({
+        login: 400,
+        created: 400,
+        users: 0,
+      });
+      expect((await post("/auth/user/google")).status).toBe(400);
+    });
+
+    it("doesn't count Google logins as password attempts", async () => {
+      const email = "both@example.com";
+      await register(email);
+      for (let i = 0; i < 12; i++) {
+        expect((await post("/auth/customer/google", { email })).status).toBe(200);
+      }
+      expect((await loginWithPassword(email)).status).toBe(200);
+    });
+
     it("puts everything back when connecting fails", async () => {
       const email = "rollback@example.com";
       const account = await register(email);

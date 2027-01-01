@@ -84,6 +84,8 @@ const removeUnverifiedPasswordsStep = createStep(
       if (!password) continue;
       const isOwnEmail = password.entity_id.toLowerCase() === email;
       if (isOwnEmail || !password_identity_id) password_identity_id = identity.id;
+      // Opens the admin too. Only an invited person can have one, never a stranger.
+      if (identity.app_metadata?.user_id) continue;
 
       const verifications = await authService.listAuthVerifications({
         auth_identity_id: identity.id,
