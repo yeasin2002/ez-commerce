@@ -1,4 +1,4 @@
-> Read `docs/PROJECT-GUIDE.md` in the repository root first: current state, rules and easy mistakes.
+> Read `docs/PROJECT-GUIDE.md` in the repository root first: current state, rules and easy mistakes. Our routes are in `docs/API.md`, and each feature's files are in `docs/FEATURES.md`.
 
 # Product Overview
 
@@ -9,7 +9,7 @@ The backend exposes two API surfaces:
 - **Store API** (`/store/*`) — public-facing endpoints for customer-facing storefronts
 - **Admin API** (`/admin/*`) — authenticated endpoints for managing the store
 
-The project includes custom modules (reviews, wishlist, contact, store content, newsletter, Steadfast courier, online payment, SMTP) and seed data covering sportswear/jersey products, with Bangladesh (`bd`, BDT) as the primary market.
+The project includes custom modules (reviews, wishlist, contact, store content, newsletter, Steadfast courier, online payment) and providers (SSLCommerz, SMTP, Facebook login) and seed data covering sportswear/jersey products, with Bangladesh (`bd`, BDT) as the primary market.
 
 <!-- 2.strcuture -->
 
@@ -21,7 +21,9 @@ The project includes custom modules (reviews, wishlist, contact, store content, 
 apps/backend/
 ├── src/                      # All application source code
 ├── medusa-config.ts          # Medusa project configuration (DB, CORS, secrets)
-├── instrumentation.ts        # OpenTelemetry setup (disabled by default)
+├── instrumentation.ts        # Sentry error reports (only with SENTRY_DSN)
+├── integration-tests/        # HTTP tests, and fake SMTP, Google, SSLCommerz and Steadfast servers
+├── Dockerfile                # Live image, see /deploy
 ├── eslint.config.ts          # ESLint configuration
 ├── jest.config.js            # Jest test runner configuration
 ├── tsconfig.json             # TypeScript compiler options
@@ -43,9 +45,16 @@ src/
 │   ├── admin/                # Admin API extensions (/admin/*)
 │   │   └── <route>/
 │   │       └── route.ts      # Named exports: GET, POST, PUT, DELETE, PATCH
-│   └── store/                # Store API extensions (/store/*)
-│       └── <route>/
-│           └── route.ts      # Named exports: GET, POST, PUT, DELETE, PATCH
+│   ├── store/                # Store API extensions (/store/*)
+│   │   └── <route>/
+│   │       └── route.ts      # Named exports: GET, POST, PUT, DELETE, PATCH
+│   ├── auth/                 # Login limits and session checks
+│   ├── hooks/                # Calls from SSLCommerz and Steadfast
+│   └── middlewares.ts        # Joins every middlewares.ts
+├── admin/                    # Admin pages and order page widgets
+├── emails/                   # Email texts and sending
+├── utils/                    # Shared helpers (rate-limit, phone, password-session, ...)
+├── scripts/                  # Commands run by hand (enable-online-payment)
 ├── modules/                  # Custom Medusa modules (services, models, migrations)
 ├── workflows/                # Custom Medusa workflows (multi-step business logic)
 ├── subscribers/              # Event subscribers (react to Medusa events)
@@ -76,6 +85,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 - Use Medusa's built-in core workflows from `@medusajs/medusa/core-flows` before writing custom ones
 - Custom workflows go in `src/workflows/`
+- Medusa allows one handler for each workflow hook. The checkout's `validate` hook is in `src/workflows/hooks/refuse-cancelled-payment.ts`
 - Workflows receive a `MedusaContainer` and use `container.resolve()` to access services
 
 ### Modules
@@ -86,7 +96,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 ### Migration Scripts
 
 - One-off scripts go in `src/migration-scripts/`
-- Each script exports a default `async function({ container })` and is run via `medusa exec`
+- Each script exports a default `async function({ container })`. `medusa db:migrate` runs every script once; `medusa exec` runs one by hand
 
 ### Admin UI Extensions
 
@@ -123,10 +133,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 ## Testing
 
 - **Jest** 29 with `@swc/jest` transformer (SWC for fast TypeScript compilation)
-- Three test suites, selected via `TEST_TYPE` env variable:
-  - `integration:http` — HTTP integration tests in `integration-tests/http/*.spec.[jt]s`
-  - `integration:modules` — module tests in `src/modules/*/__tests__/`
-  - `unit` — unit tests matching `src/**/__tests__/*.unit.spec.[jt]s`
+- Three test suites, each with its own command:
+  - `test:integration:http` — HTTP integration tests in `integration-tests/http/*.spec.[jt]s`
+  - `test:integration:modules` — module tests in `src/modules/*/__tests__/`
+  - `test:unit` — unit tests matching `src/**/__tests__/*.unit.spec.[jt]s`
 
 ## Linting
 
@@ -141,28 +151,31 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 ```bash
 # Development server with hot reload
-npm run dev
+pnpm dev
 
 # Production build
-npm run build
+pnpm build
 
 # Start production server
-npm start
+pnpm start
 
 # Lint
-npm run lint
+pnpm lint
 
 # Run unit tests
-npm run test:unit
+pnpm test:unit
 
 # Run HTTP integration tests
-npm run test:integration:http
+pnpm test:integration:http
 
 # Run module integration tests
-npm run test:integration:modules
+pnpm test:integration:modules
 
-# Seed initial data (run after migrations)
-npx medusa exec src/migration-scripts/initial-data-seed.ts
+# Migrations, and sample data in an empty database
+pnpm medusa db:migrate
+
+# Type check
+pnpm exec tsc --noEmit
 ```
 
 ## Environment Variables
@@ -172,6 +185,8 @@ All secrets are loaded from `.env` (see `.env.template`). Required vars:
 - `DATABASE_URL` — PostgreSQL connection string
 - `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS` — CORS origins
 - `JWT_SECRET`, `COOKIE_SECRET` — auth secrets
+
+Optional services (`SMTP_*`, `GOOGLE_*`, `FACEBOOK_*`, `SSLCOMMERZ_*`, `STEADFAST_*`, `SENTRY_DSN`, `REDIS_URL`) stay off until their key is set. Add a new setting to `.env.template` and to `/deploy` as well.
 
 
 
