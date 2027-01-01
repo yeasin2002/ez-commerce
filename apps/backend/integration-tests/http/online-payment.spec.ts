@@ -486,6 +486,103 @@ medusaIntegrationTestRunner({
         expect(gateway.refunds).toHaveLength(1);
       });
 
+      describe("and is never spent on one later", () => {
+        const complete = (cartId: string) => post(`/store/carts/${cartId}/complete`);
+        const soldOut = async () => {
+          const cartId = await createCart({ quantity: 2 });
+          const tranId = await open(cartId);
+          await setStock(1);
+          gateway.pay(tranId);
+          expect((await confirm(tranId)).data.status).toBe("needs_refund");
+          await setStock(100);
+          return { cartId, tranId, id: (await getRecord(tranId)).id as string };
+        };
+
+        it("before the refund", async () => {
+          const { cartId, id } = await soldOut();
+          expect((await complete(cartId)).data.type).not.toBe("order");
+          expect((await refund(id)).data.online_payment.status).toBe("refunded");
+          expect(await getOrders(cartId)).toHaveLength(0);
+          expect(gateway.refunds).toHaveLength(1);
+        });
+
+        it("after the refund, but the cart can be paid again", async () => {
+          const { cartId, id } = await soldOut();
+          await refund(id);
+          expect((await complete(cartId)).data.type).not.toBe("order");
+          expect(await getOrders(cartId)).toHaveLength(0);
+
+          await selectProvider(cartId);
+          const next = await open(cartId);
+          gateway.pay(next);
+          expect((await confirm(next)).data.status).toBe("completed");
+        });
+
+        it("during the refund", async () => {
+          const { cartId, id } = await soldOut();
+          await Promise.all([complete(cartId), refund(id), complete(cartId)]);
+          expect(await getOrders(cartId)).toHaveLength(0);
+          expect(gateway.refunds).toHaveLength(1);
+        });
+
+        it("unless the customer places the order just before we give up", async () => {
+          const cartId = await createCart({ quantity: 2 });
+          const tranId = await open(cartId);
+          await setStock(1);
+          gateway.pay(tranId);
+          const engine: any = getContainer().resolve(Modules.WORKFLOW_ENGINE);
+          const run = engine.run.bind(engine);
+          const spy = jest.spyOn(engine, "run").mockImplementationOnce(async (...args) => {
+            const failed = await run(...args);
+            await setStock(100);
+            expect((await complete(cartId)).data.type).toBe("order");
+            return failed;
+          });
+
+          const { data } = await confirm(tranId);
+          spy.mockRestore();
+
+          expect(data).toMatchObject({
+            status: "completed",
+            order_id: (await getOrders(cartId))[0],
+          });
+        });
+
+        it.each(["failed", "timeout"] as const)("when Medusa's own refund had no luck (%s)", async (answer) => {
+          const cartId = await createCart();
+          const tranId = await open(cartId);
+          gateway.pay(tranId);
+          gateway.refundAnswer = answer;
+          const broken = jest
+            .spyOn(getContainer().resolve(Modules.ORDER) as any, "addOrderTransactions")
+            .mockRejectedValue(new Error("Database is down"));
+          expect((await confirm(tranId)).data.status).toBe("needs_refund");
+          broken.mockRestore();
+          gateway.refundAnswer = "success";
+
+          expect((await complete(cartId)).data.type).not.toBe("order");
+          expect(await getOrders(cartId)).toHaveLength(0);
+          expect((await refund((await getRecord(tranId)).id)).status).toBe(200);
+          expect(gateway.refunds).toHaveLength(1);
+        });
+
+        it("and isn't refunded when it paid for an order after all", async () => {
+          const cartId = await createCart();
+          const tranId = await open(cartId);
+          gateway.pay(tranId);
+          const { order_id } = (await confirm(tranId)).data;
+          await sql(
+            "update online_payment set status = 'needs_refund', order_id = null where tran_id = ?",
+            [tranId]
+          );
+
+          const res = await refund((await getRecord(tranId)).id);
+
+          expect(res.data.online_payment).toMatchObject({ status: "completed", order_id });
+          expect(gateway.refunds).toEqual([]);
+        });
+      });
+
       it("lets staff note a refund they made in the SSLCommerz panel", async () => {
         const cartId = await createCart();
         const tranId = await open(cartId);

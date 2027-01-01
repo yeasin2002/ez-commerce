@@ -76,47 +76,84 @@ const checkGatewayStep = createStep(
   }
 );
 
+/**
+ * Records what became of money we have: it paid for an order, or it has to go back. Then its payment
+ * session is closed, so the cart can't be completed with it later. Every try to complete the cart
+ * holds the same lock, so an order appears either before this or never.
+ * Returns null when neither is the case yet, unless this is the `last` word.
+ */
+export const settlePayment = (
+  record: OnlinePaymentRecord,
+  container: MedusaContainer,
+  issue: string | null,
+  { last }: { last: boolean }
+): Promise<OnlinePaymentRecord | null> =>
+  container.resolve(Modules.LOCKING).execute(
+    record.cart_id,
+    async () => {
+      const paymentModule = container.resolve(Modules.PAYMENT);
+      const { tran_id, cart_id, payment_session_id } = record;
+      const save = (update: Partial<OnlinePaymentRecord>) =>
+        getRecords(container).updateOnlinePayments({ id: record.id, ...update });
+
+      const {
+        data: [link],
+      } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+        entity: "order_cart",
+        fields: ["order_id"],
+        filters: { cart_id },
+      });
+      const order_id = link?.order_id as string | undefined;
+      const payments = await paymentModule.listPayments({ payment_session_id } as object);
+      const payment = payments.find(({ data }) => data?.tran_id === tran_id);
+
+      if (order_id && payment && !payment.canceled_at) {
+        return save({ status: "completed", order_id, issue: null });
+      }
+      // Medusa undoes a payment without an order, or at least tried to
+      if (!order_id && !payment && !last) return null;
+
+      const [session] = await paymentModule.listPaymentSessions({ id: [payment_session_id] });
+      if (!order_id && session?.data?.tran_id === tran_id) {
+        await paymentModule.updatePaymentSession({
+          id: session.id,
+          amount: session.amount,
+          currency_code: session.currency_code,
+          data: session.data,
+          status: "canceled",
+        });
+      }
+      const [refund_ref] = (payment?.data?.refund_refs as string[] | undefined) ?? [];
+      if (refund_ref) return save({ status: "refunded", refund_ref, issue });
+      return save({
+        status: "needs_refund",
+        issue: order_id
+          ? "The customer's order was already placed with another payment."
+          : (issue ?? "The order couldn't be created."),
+      });
+    },
+    { timeout: 30 }
+  );
+
 /** Creates the order for money we have, or says why it has to go back. */
 const placePaidOrder = async (record: OnlinePaymentRecord, container: MedusaContainer) => {
-  const service = getRecords(container);
-  const query = container.resolve(ContainerRegistrationKeys.QUERY);
   const paymentModule = container.resolve(Modules.PAYMENT);
   const { tran_id, cart_id, payment_session_id } = record;
   const amount = Number(record.amount);
 
-  const save = (update: Partial<OnlinePaymentRecord>) =>
-    service.updateOnlinePayments({ id: record.id, ...update });
-  const refund = (issue: string) => save({ status: "needs_refund", issue });
-
-  const findMedusaPayment = async () => {
-    const payments = await paymentModule.listPayments({ payment_session_id } as object);
-    return payments.find(({ data }) => data?.tran_id === tran_id);
-  };
-  const findOrder = async () => {
-    const {
-      data: [link],
-    } = await query.graph({
-      entity: "order_cart",
-      fields: ["order_id"],
-      filters: { cart_id },
-    });
-    return link?.order_id as string | undefined;
-  };
   // The order may exist already: from an earlier try, or paid in another way
-  const settleWith = async (order_id: string) =>
-    (await findMedusaPayment())
-      ? save({ status: "completed", order_id, issue: null })
-      : refund("The customer's order was already placed with another payment.");
-
-  const existingOrder = await findOrder();
-  if (existingOrder) return settleWith(existingOrder);
+  const settled = await settlePayment(record, container, record.issue, { last: false });
+  if (settled) return settled;
 
   const [session] = await paymentModule.listPaymentSessions({ id: [payment_session_id] });
   const {
     data: [cart],
-  } = await query.graph({ entity: "cart", fields: ["id", "total"], filters: { id: cart_id } });
+  } = await container
+    .resolve(ContainerRegistrationKeys.QUERY)
+    .graph({ entity: "cart", fields: ["id", "total"], filters: { id: cart_id } });
   if (!session || Number(session.amount) !== amount || Number(cart?.total) !== amount) {
-    return refund("The customer changed the cart or payment method after opening the payment page.");
+    const issue = "The customer changed the cart or payment method after opening the payment page.";
+    return (await settlePayment(record, container, issue, { last: true }))!;
   }
 
   await paymentModule.updatePaymentSession({
@@ -129,25 +166,20 @@ const placePaidOrder = async (record: OnlinePaymentRecord, container: MedusaCont
     .resolve(Modules.WORKFLOW_ENGINE)
     .run(completeCartWorkflowId, { input: { id: cart_id }, throwOnError: false });
 
-  const order = await findOrder();
-  if (order) return settleWith(order);
-
   const error = errors?.[0]?.error as { type?: string; message?: string } | undefined;
-  const reason = `The order couldn't be created: ${error?.message ?? "unknown error"}`;
-  container
-    .resolve(ContainerRegistrationKeys.LOGGER)
-    .error(`Online payment ${tran_id} has no order yet. ${reason}`);
-
-  // Medusa undoes a payment itself when the very last steps of the order fail
-  const payment = await findMedusaPayment();
-  const [refund_ref] = (payment?.data?.refund_refs as string[] | undefined) ?? [];
-  if (refund_ref) return save({ status: "refunded", refund_ref, issue: reason });
+  const issue = `The order couldn't be created: ${error?.message ?? "unknown error"}`;
+  if (error) {
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .error(`Online payment ${tran_id} has no order yet. ${issue}`);
+  }
 
   const tries = record.tries + 1;
-  if (payment || PERMANENT_ERRORS.includes(error?.type ?? "") || tries >= MAX_TRIES) {
-    return refund(reason);
-  }
-  return save({ tries, issue: reason });
+  const last = PERMANENT_ERRORS.includes(error?.type ?? "") || tries >= MAX_TRIES;
+  return (
+    (await settlePayment(record, container, issue, { last })) ??
+    (await getRecords(container).updateOnlinePayments({ id: record.id, tries, issue }))
+  );
 };
 
 const placePaidOrderStep = createStep(

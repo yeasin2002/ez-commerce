@@ -52,12 +52,16 @@ const OnlinePaymentsPage = () => {
 
   const refund = useMutation({
     mutationFn: ({ id, already_refunded }: { id: string; already_refunded: boolean }) =>
-      fetchAdmin(`/admin/online-payments/${id}/refund`, {
+      fetchAdmin<{ online_payment: OnlinePayment }>(`/admin/online-payments/${id}/refund`, {
         method: "POST",
         body: JSON.stringify({ already_refunded }),
       }),
-    onSuccess: (_, { already_refunded }) =>
-      toast.success(already_refunded ? "Marked as refunded" : "Refund sent to SSLCommerz"),
+    onSuccess: ({ online_payment }, { already_refunded }) =>
+      online_payment.status === "completed"
+        ? toast.info("Nothing was refunded, because this payment has an order now", {
+            description: "To send the money back, cancel the order.",
+          })
+        : toast.success(already_refunded ? "Marked as refunded" : "Refund sent to SSLCommerz"),
     onError: (error) => toast.error(error.message),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["online-payments"] }),
   });

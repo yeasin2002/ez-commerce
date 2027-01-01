@@ -11,6 +11,7 @@ import {
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows";
 import { ONLINE_PAYMENT_MODULE } from "../modules/online_payment";
 import OnlinePaymentModuleService from "../modules/online_payment/service";
+import { OnlinePaymentRecord, settlePayment } from "./confirm-online-payment";
 import { notifyStaffStep } from "./steps/notify-staff";
 
 const getService = (container: MedusaContainer) =>
@@ -65,9 +66,15 @@ const refundStep = createStep(
   async ({ id, refunded_by, already_refunded }: RefundOnlinePaymentInput, { container }) => {
     const service = getService(container);
     const paymentModule = container.resolve(Modules.PAYMENT);
-    const record = await service.retrieveOnlinePayment(id);
+    let record: OnlinePaymentRecord = await service.retrieveOnlinePayment(id);
     if (record.status !== "needs_refund") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This payment doesn't need a refund.");
+    }
+
+    if (!record.order_id) {
+      // It may have paid for an order after all
+      record = (await settlePayment(record, container, record.issue, { last: true }))!;
+      if (record.status !== "needs_refund") return new StepResponse(record);
     }
 
     let refund_ref: string | null = null;
