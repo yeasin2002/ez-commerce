@@ -1333,13 +1333,19 @@ export default async function initial_data_seed({
     },
   ];
 
+  // Nobody should be able to order a sample from the real store
+  const sampleStatus =
+    process.env.NODE_ENV === "production" ? ProductStatus.DRAFT : ProductStatus.PUBLISHED;
   const newProducts = allProducts.filter((p) => !existingHandles.has(p.handle));
 
   if (newProducts.length > 0) {
     logger.info(`Creating ${newProducts.length} new jersey products...`);
     await createProductsWorkflow(container).run({
       input: {
-        products: newProducts,
+        products: newProducts.map((product) => ({
+          ...product,
+          status: sampleStatus,
+        })),
       },
     });
     logger.info(`✅ Successfully created ${newProducts.length} jersey products with full multi-currency variants!`);
