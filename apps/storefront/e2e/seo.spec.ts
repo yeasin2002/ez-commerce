@@ -343,7 +343,17 @@ test.describe("product data for search results", () => {
     expect(availability).toBe("https://schema.org/InStock");
     expect(new URL(product.url).pathname).toBe(`/bd/shop/${TIGERS}`);
     expect(product.image.length).toBeGreaterThan(0);
-    expect(product).not.toHaveProperty("aggregateRating");
+    // Search engines get the rating that visitors see, and none without reviews
+    const { ratingValue, reviewCount } = product.aggregateRating ?? {};
+    const reviews = page.getByRole("region", { name: "Reviews" });
+    if (reviewCount) {
+      await expect(reviews).toContainText(ratingValue.toFixed(1));
+      await expect(reviews).toContainText(
+        `${reviewCount} ${reviewCount === 1 ? "review" : "reviews"}`,
+      );
+    } else {
+      await expect(reviews.getByText(/^\d+ reviews?$/)).toHaveCount(0);
+    }
   });
 
   test("the breadcrumb data matches the links on the page", async ({
