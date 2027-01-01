@@ -1,5 +1,7 @@
 # Medusa Storefront API Integration Setup
 
+> **Old notes.** To set up the project, follow [setup.md](../../../setup.md).
+
 > **Note:** This document describes the earlier `apps/web` setup. The active storefront lives in `apps/storefront`, runs on port `8000`, uses default region `bd`, and uses `src/proxy.ts` instead of `middleware.ts`.
 
 This document serves as an instruction manual for future AI agents, developers, or engineers to continue building and integrating the **EZ Commerce Web Storefront** (`apps/web`) with the **Medusa Backend**.

@@ -1,5 +1,7 @@
 # Acceptance Criteria: Current Delivery Scope
 
+> **Old plan.** Kept for background only. For what is done and what is left, see [docs/TODO.md](../../../docs/TODO.md).
+
 Order of delivery: A (quick fixes), B (checkout), C (account), D (discovery).
 
 **Confirmed by the owner:** Bangladesh (`bd`, BDT) is the main market. Quick fixes come first. Shipping is ৳80 inside Dhaka, ৳130 outside Dhaka and ৳180 same-day express, for `bd` only. The only payment provider is `pp_system_default`, used as Cash on Delivery (COD). There is no email service and no Stripe key.

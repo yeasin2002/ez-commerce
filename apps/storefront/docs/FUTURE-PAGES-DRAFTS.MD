@@ -1,5 +1,7 @@
 # Future Storefront Features & Pages Roadmap
 
+> **Old plan.** Kept for background only. For what is done and what is left, see [docs/TODO.md](../../../docs/TODO.md).
+
 This document maps out the current status of the pages in `apps/storefront` and details the remaining pages and features needed to build a complete, direct-to-consumer (DTC) e-commerce storefront. It incorporates patterns, routes, and business logic from the reference `storefront-template` project, while adhering to the brand's bold, near-monochrome design rules.
 
 ---
