@@ -70,9 +70,13 @@ describe("getCancelRefusal", () => {
       null,
     ],
   ])("%s", (_, data, expected) => {
-    const refusal = getCancelRefusal(createOrder(data));
+    const refusal = getCancelRefusal(createOrder(data), false);
     if (expected) expect(refusal).toContain(expected);
     else expect(refusal).toBeNull();
+  });
+
+  it("refuses when the courier has the parcel", () => {
+    expect(getCancelRefusal(createOrder(), true)).toContain("being prepared for delivery");
   });
 });
 

@@ -1,5 +1,7 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { STEADFAST_MODULE } from "../../../../../../../modules/steadfast";
+import SteadfastModuleService from "../../../../../../../modules/steadfast/service";
 import {
   getCancelRefusal,
   getRefund,
@@ -31,6 +33,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   }
   const order = data as unknown as SelfServiceOrder;
 
+  const consignments = await req.scope
+    .resolve<SteadfastModuleService>(STEADFAST_MODULE)
+    .listConsignments({ order_id: order.id });
   const { data: returns } = await query.graph({
     entity: "return",
     fields: [
@@ -46,7 +51,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const pastReturns = returns as unknown as SelfServiceReturn[];
 
   return res.status(200).json({
-    cancel_refusal: getCancelRefusal(order),
+    cancel_refusal: getCancelRefusal(order, !!consignments.length),
     refund: getRefund(order),
     returnable_items: getReturnableItems(order, pastReturns),
     return_refusal: getReturnRefusal(order, pastReturns),

@@ -81,11 +81,17 @@ const canUndoPayments = (order: SelfServiceOrder) =>
 const isPackedOrShipped = (order: SelfServiceOrder) =>
   (order.fulfillments ?? []).some(({ canceled_at }) => !canceled_at);
 
-/** Why the customer can't cancel this order, or null when they can */
-export const getCancelRefusal = (order: SelfServiceOrder) => {
+/**
+ * Why the customer can't cancel this order, or null when they can. `isAtCourier` also counts a
+ * parcel whose booking failed, because the courier may have it all the same.
+ */
+export const getCancelRefusal = (order: SelfServiceOrder, isAtCourier: boolean) => {
   if (order.status === "canceled") return "This order is already cancelled.";
   if (isPackedOrShipped(order)) {
     return "This order is already packed, so it can't be cancelled here. Please contact us.";
+  }
+  if (isAtCourier) {
+    return "This order is being prepared for delivery, so it can't be cancelled here. Please contact us.";
   }
   if (order.status !== "pending" || !canUndoPayments(order)) {
     return "This order can't be cancelled here. Please contact us.";

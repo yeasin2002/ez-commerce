@@ -1,8 +1,11 @@
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import {
+  beginOrderEditOrderWorkflow,
   cancelOrderWorkflow,
+  confirmOrderEditRequestWorkflow,
   createOrderFulfillmentWorkflow,
   createOrderShipmentWorkflow,
+  orderEditUpdateItemQuantityWorkflow,
 } from "@medusajs/medusa/core-flows";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import seed from "../../src/migration-scripts/initial-data-seed";
@@ -36,6 +39,7 @@ medusaIntegrationTestRunner({
     let regionId: string;
     let variantId: string;
     let adminToken: string;
+    let customerToken: string;
 
     const config = (token?: string) => ({
       headers: {
@@ -59,7 +63,14 @@ medusaIntegrationTestRunner({
       quantity = 1,
       city = "Dhaka",
       online,
-    }: { phone?: string; quantity?: number; city?: string; online?: "safe" | "risky" } = {}) => {
+      token,
+    }: {
+      phone?: string;
+      quantity?: number;
+      city?: string;
+      online?: "safe" | "risky";
+      token?: string;
+    } = {}) => {
       const address = {
         first_name: "Rahim",
         last_name: "Uddin",
@@ -70,13 +81,17 @@ medusaIntegrationTestRunner({
         country_code: "bd",
         phone,
       };
-      const { data } = await post("/store/carts", {
-        region_id: regionId,
-        email: "buyer@example.com",
-        shipping_address: address,
-        billing_address: address,
-        items: [{ variant_id: variantId, quantity }],
-      });
+      const { data } = await post(
+        "/store/carts",
+        {
+          region_id: regionId,
+          email: "buyer@example.com",
+          shipping_address: address,
+          billing_address: address,
+          items: [{ variant_id: variantId, quantity }],
+        },
+        token
+      );
       const cartId = data.cart.id;
       const { data: options } = await get(`/store/shipping-options?cart_id=${cartId}`);
       await post(`/store/carts/${cartId}/shipping-methods`, {
@@ -139,12 +154,18 @@ medusaIntegrationTestRunner({
       const { authIdentity } = await auth.register("emailpass", { body: credentials } as any);
       await auth.updateAuthIdentities({ id: authIdentity!.id, app_metadata: { user_id: user.id } });
       adminToken = (await post("/auth/user/emailpass", credentials)).data.token;
+
+      const customer = { email: "buyer@example.com", password: PASSWORD };
+      const registered = await post("/auth/customer/emailpass/register", customer);
+      await post("/store/customers", { email: customer.email }, registered.data.token);
+      customerToken = (await post("/auth/customer/emailpass", customer)).data.token;
     });
     beforeEach(() => {
       courier.parcels = [];
       courier.mode = "ok";
       gateway.reset();
     });
+    afterEach(() => jest.restoreAllMocks());
     afterAll(() => Promise.all([courier.stop(), gateway.stop()]));
 
     it("books a parcel that collects the unpaid amount and marks the order as shipped", async () => {
@@ -185,6 +206,86 @@ medusaIntegrationTestRunner({
       const { id } = await placeOrder({ online: "safe" });
       expect((await send(id)).status).toBe(200);
       expect(courier.parcels[0].cod_amount).toBe(0);
+    });
+
+    it("collects nothing after a part of an online payment was refunded", async () => {
+      const { id } = await placeOrder({ online: "safe" });
+      const [order] = await query("order", ["payment_collections.payments.id"], { id });
+      const paymentId = order.payment_collections[0].payments[0].id;
+      const refunded = await post(`/admin/payments/${paymentId}/refund`, { amount: 100 }, adminToken);
+      expect(refunded.status).toBe(200);
+
+      expect((await send(id)).status).toBe(200);
+      expect(courier.parcels[0].cod_amount).toBe(0);
+    });
+
+    it.each([
+      ["cash", undefined],
+      ["online", "safe"],
+    ] as const)("collects what is unpaid after staff edited an order (%s)", async (_, online) => {
+      const { id } = await placeOrder({ online });
+      const read = async () =>
+        (await query("order", ["total", "items.id", "items.unit_price"], { id }))[0];
+      const before = await read();
+      const container = getContainer();
+      await beginOrderEditOrderWorkflow(container).run({ input: { order_id: id } });
+      await orderEditUpdateItemQuantityWorkflow(container).run({
+        input: { order_id: id, items: [{ id: before.items[0].id, quantity: 2 }] },
+      });
+      await confirmOrderEditRequestWorkflow(container).run({ input: { order_id: id } });
+      const after = await read();
+      expect(Number(after.total)).toBe(Number(before.total) + Number(before.items[0].unit_price));
+
+      expect((await send(id)).status).toBe(200);
+      expect(courier.parcels[0].cod_amount).toBe(
+        Number(after.total) - (online ? Number(before.total) : 0)
+      );
+    });
+
+    describe("and a customer who cancels", () => {
+      const cancel = (id: string) =>
+        post(`/store/customers/me/orders/${id}/cancel`, {}, customerToken);
+      const getRefusal = async (id: string) =>
+        (await get(`/store/customers/me/orders/${id}/self-service`, customerToken)).data.cancel_refusal;
+
+      it("refuses while the parcel is being booked", async () => {
+        const { id } = await placeOrder({ online: "safe", token: customerToken });
+        const { courier: client }: any = getContainer().resolve("steadfast");
+        const book = client.createParcel.bind(client);
+        let canceled: ReturnType<typeof cancel>;
+        const slow = jest.spyOn(client, "createParcel").mockImplementation(async (parcel) => {
+          canceled = cancel(id);
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          return book(parcel);
+        });
+
+        const sent = await send(id);
+        slow.mockRestore();
+
+        expect(sent.status).toBe(200);
+        expect((await canceled!).status).toBe(400);
+        expect(gateway.refunds).toEqual([]);
+        expect(courier.parcels).toHaveLength(1);
+      });
+
+      it("refuses when the courier may have the parcel, and says so in advance", async () => {
+        const { id } = await placeOrder({ token: customerToken });
+        expect(await getRefusal(id)).toBeNull();
+        courier.mode = "answer-lost";
+        expect((await send(id)).status).toBe(400);
+
+        expect(await getRefusal(id)).toContain("being prepared for delivery");
+        const res = await cancel(id);
+        expect(res.status).toBe(400);
+        expect(res.data.message).toContain("being prepared for delivery");
+      });
+
+      it("books nothing for an order that is being cancelled", async () => {
+        const { id } = await placeOrder({ token: customerToken });
+        const [canceled, sent] = await Promise.all([cancel(id), send(id)]);
+        expect([canceled.status, sent.status].sort()).toEqual([200, 400]);
+        expect(courier.parcels).toHaveLength(sent.status === 200 ? 1 : 0);
+      });
     });
 
     it("adds the district when it isn't the city", async () => {

@@ -235,8 +235,8 @@ const saveFulfillmentStep = createStep(
 export const sendToSteadfastWorkflow = createWorkflow(
   "send-to-steadfast",
   function (input: SendToSteadfastInput) {
-    const key = transform({ input }, ({ input }) => `courier:${input.order_id}`);
-    acquireLockStep({ key, timeout: 60, ttl: 180 });
+    // The order's own lock, so the customer can't cancel while the parcel is being booked
+    acquireLockStep({ key: input.order_id, timeout: 60, ttl: 180 });
 
     const { parcel, shipment } = prepareParcelStep(input);
     const booked = bookParcelStep({
@@ -283,7 +283,7 @@ export const sendToSteadfastWorkflow = createWorkflow(
         fulfillment_id,
       }))
     );
-    releaseLockStep({ key });
+    releaseLockStep({ key: input.order_id });
     return new WorkflowResponse(consignment as unknown as ConsignmentRecord);
   }
 );

@@ -14,6 +14,8 @@ import {
   updateOrdersStep,
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows";
+import { STEADFAST_MODULE } from "../modules/steadfast";
+import SteadfastModuleService from "../modules/steadfast/service";
 import {
   getCancelRefusal,
   getRefund,
@@ -39,8 +41,11 @@ export const validateCustomerOrderStep = createStep(
 
 const validateCancellationStep = createStep(
   "validate-order-cancellation",
-  async ({ order }: { order: SelfServiceOrder }) => {
-    const refusal = getCancelRefusal(order);
+  async ({ order }: { order: SelfServiceOrder }, { container }) => {
+    const consignments = await container
+      .resolve<SteadfastModuleService>(STEADFAST_MODULE)
+      .listConsignments({ order_id: order.id });
+    const refusal = getCancelRefusal(order, !!consignments.length);
     if (!refusal) return new StepResponse(void 0);
 
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, refusal);
