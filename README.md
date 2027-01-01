@@ -1,6 +1,6 @@
 # EZ Commerce — DTC E-Commerce Platform Starter
 
-EZ Commerce is a production-ready, direct-to-consumer (DTC) e-commerce platform built as a monorepo. It features a Next.js storefront client and a Medusa v2 headless commerce backend. It is designed to initially sell sportswear (football jerseys, training kit, accessories) but is architected to scale into other product categories without redesigning the core codebase.
+EZ Commerce is a direct-to-consumer (DTC) e-commerce platform built as a monorepo. It features a Next.js storefront client and a Medusa v2 headless commerce backend. It is designed to initially sell sportswear (football jerseys, training kit, accessories) but is architected to scale into other product categories without redesigning the core codebase.
 
 ---
 
@@ -22,7 +22,7 @@ EZ Commerce follows a strict editorial identity:
 | **Storefront App** | Next.js 16.4 (App Router), React 19, Tailwind CSS v4, Lucide & Tabler Icons, Radix UI |
 | **Headless Backend** | Medusa v2 (2.25.x), Medusa Dashboard, Medusa Admin SDK |
 | **Database** | PostgreSQL v15+ |
-| **Integrations** | Cash on Delivery (COD), Stripe planned |
+| **Integrations** | Cash on Delivery (COD); optional SSLCommerz, Steadfast, SMTP, Google login, Sentry |
 
 ---
 
@@ -62,8 +62,8 @@ ez-commerce/
 - **Regional Routing**: Automatic country code prefix routing (e.g., `/us/shop`, `/bd/shop`) backed by custom middleware region detection.
 - **Product Discovery**: Clean homepage layout featuring hero banners, grid carousels, category collections, global search, filtering, and sorting.
 - **Shopping Cart**: Fully functional cart management with support for promo/coupon discount codes.
-- **Multi-Step Checkout**: Guest or registered user checkout flows, with Cash on Delivery (Stripe is planned).
-- **Customer Accounts**: Secure customer authentication, order history, package tracking, addresses, and wishlists.
+- **Multi-Step Checkout**: Guest or registered user checkout flows, with Cash on Delivery and optional SSLCommerz online payment (bKash, Nagad, Rocket, cards).
+- **Customer Accounts**: Secure customer authentication (plus optional Google login on web), order history, package tracking, self-service cancel/returns, addresses, verified-purchase reviews, and account-synced wishlists.
 
 ### Merchant & Admin Panel
 - **Medusa v2 Admin Dashboard**: Built-in visual interface for processing orders, adding/editing products, customizing regions, and tracking customers.
@@ -102,27 +102,24 @@ DATABASE_URL=postgres://postgres@127.0.0.1:5433/medusa-backend
 STORE_CORS=http://localhost:8000
 ADMIN_CORS=http://localhost:9000,http://localhost:7001
 AUTH_CORS=http://localhost:9000,http://localhost:7001
-JWT_SECRET=supersecretjwtsecret
-COOKIE_SECRET=supersecretcookiesecret
+JWT_SECRET=<random-secret-from-openssl-rand-hex-32>
+COOKIE_SECRET=<random-secret-from-openssl-rand-hex-32>
 ```
 
 #### 3. Run Backend Migrations & Seed Data
-Generate and run migrations to create the commerce tables, and run the seeding script:
+Create the commerce tables and add the sample data:
 ```bash
 # Navigate to the backend directory
 cd apps/backend
 
-# Apply core migrations
+# Creates the tables, then adds regions, shipping prices and sample products to an empty database
 pnpm medusa db:migrate
-
-# Seed initial store data (products, regions, currencies)
-npx medusa exec src/migration-scripts/initial-data-seed.ts
 ```
 
 #### 4. Create an Admin User
 Create your administrator account to access the dashboard:
 ```bash
-pnpm medusa user -e admin@test.com -p supersecret
+pnpm medusa user -e admin@example.com -p "<your-password>"
 ```
 
 #### 5. Start the Backend Server
@@ -140,10 +137,10 @@ Navigate to Settings > Publishable API Keys in the Admin Dashboard, copy the API
 Create the storefront client environment variables:
 ```bash
 # From the monorepo root directory
-cp apps/storefront/.env.template apps/storefront/.env.local
+cp apps/storefront/.env.template apps/storefront/.env
 ```
 
-Edit `apps/storefront/.env.local` to inject the publishable key and the backend URL:
+Edit `apps/storefront/.env` to inject the publishable key and the backend URL:
 ```env
 NEXT_PUBLIC_MEDUSA_BACKEND_URL=http://localhost:9000
 NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_your_publishable_key_here
@@ -161,6 +158,14 @@ pnpm dev
 
 - **Next.js Storefront**: Running at `http://localhost:8000`
 - **Medusa Backend Server**: Running at `http://localhost:9000` (Admin panel at `/app`)
+
+---
+
+## 📖 Documentation
+
+- [Store Owner Guide](docs/OWNER-GUIDE.md) — plain-English guide to the custom admin pages and pre-launch checklist
+- [Features Reference](docs/FEATURES.md) — developer guide to every feature, file path, env var, and test suite
+- [Production Deployment](deploy/README.md) — Docker Compose, https certificates, and backups
 
 ---
 
@@ -182,4 +187,4 @@ Run these scripts from the monorepo root:
 | `pnpm test` | Runs the backend tests (browser tests: `pnpm test:e2e` in `apps/storefront`) |
 | `pnpm backend:dev` | Runs only the Medusa backend server |
 | `pnpm storefront:dev` | Runs only the Next.js storefront client |
-| `pnpm backend:seed` | Re-seeds initial dataset into backend |
+| `pnpm backend:seed` | Adds the sample data again (never on a live store) |

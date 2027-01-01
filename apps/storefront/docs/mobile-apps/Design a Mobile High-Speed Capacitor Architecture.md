@@ -231,7 +231,7 @@ During development:
                     YOUR COMPUTER
 
               Next.js Development Server
-                       :3000
+                       :8000
                          │
                          │
                     adb reverse
@@ -243,7 +243,7 @@ During development:
                      Capacitor
                          │
                          ▼
-                   localhost:3000
+                   localhost:8000
 ```
 
 Run:
@@ -255,14 +255,14 @@ npm run dev
 Then:
 
 ```bash
-adb reverse tcp:3000 tcp:3000
+adb reverse tcp:8000 tcp:8000
 ```
 
 Configure development Capacitor settings:
 
 ```ts
 server: {
-  url: "http://localhost:3000",
+  url: "http://localhost:8000",
   cleartext: true,
 }
 ```
@@ -296,7 +296,7 @@ Next.js Production Server
 Do not ship a development configuration such as:
 
 ```text
-http://localhost:3000
+http://localhost:8000
 ```
 
 to production.

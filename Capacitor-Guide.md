@@ -240,6 +240,7 @@ const config: CapacitorConfig = {
     url: process.env.CAPACITOR_SERVER_URL || "http://localhost:8000",
     cleartext: true,
     androidScheme: "https",
+    errorPath: "offline.html",
   },
   plugins: {
     StatusBar: {

@@ -7,7 +7,7 @@ The backend exposes two API surfaces:
 - **Store API** (`/store/*`) — public-facing endpoints for customer-facing storefronts
 - **Admin API** (`/admin/*`) — authenticated endpoints for managing the store
 
-The project is currently in early/starter stage with seed data covering apparel products (shirts, sweatshirts, sweatpants, shorts) sold across European markets in EUR and USD.
+The project includes custom modules (reviews, wishlist, contact, store content, newsletter, Steadfast courier, online payment, SMTP) and seed data covering sportswear/jersey products, with Bangladesh (`bd`, BDT) as the primary market.
 
 <!-- 2.strcuture -->
 
@@ -90,7 +90,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 - Admin extensions live under `src/admin/`
 - i18n strings are in `src/admin/i18n/`
-- Uses React 18 + react-router-dom + @tanstack/react-query
+- Uses React 19 + react-router-dom 7 + @tanstack/react-query 5
 
 <!-- 3.tech -->
 
@@ -113,8 +113,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 | Package                   | Purpose                |
 | ------------------------- | ---------------------- |
 | `zod` 4.x                 | Schema validation      |
-| `react` + `react-dom` 18  | Admin UI extensions    |
-| `react-router-dom` 6      | Admin UI routing       |
+| `react` + `react-dom` 19  | Admin UI extensions    |
+| `react-router-dom` 7      | Admin UI routing       |
 | `@tanstack/react-query` 5 | Admin UI data fetching |
 | `react-i18next`           | Admin UI i18n          |
 

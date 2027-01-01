@@ -53,7 +53,7 @@ sequenceDiagram
    - On success, customer is redirected to `/[countryCode]/login`.
 
 ### D. Google Login (`/login/google`)
-Off by default. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` in the backend and `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` in the storefront.
+Off by default. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` in the backend and `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` in the storefront. Hidden inside the Capacitor native app because Google blocks sign-in in WebViews.
 
 1. `startGoogleLogin` gets Google's address from Medusa and keeps its `state` in an httpOnly cookie for 10 minutes.
 2. Google sends the customer to `/login/google`. The page runs `finishGoogleLogin` from the browser, because `SameSite=Strict` cookies aren't sent with a request that comes from another site.
@@ -67,11 +67,11 @@ A password account proves nothing about its email address until the address is v
 ### E. Sessions after a password change
 Medusa tokens stay valid until they expire. `rejectOldTokens` in the backend refuses tokens issued before the last password change or reset, for customers and staff, including Google logins of the same customer. `POST /store/customers/me/password` returns a new token, so the browser that changed the password stays signed in.
 
-### F. OTP & Email Verification (`/verify-email`)
-1. Customer enters 6-digit OTP or verification code.
+### F. Email Verification (`/verify-email`)
+1. Customer enters the 6-digit verification code sent to their email address.
 2. Storefront calls `confirmEmailVerification(code)`.
 3. Action calls `sdk.auth.verification.confirm({ code })`.
-4. Resend code triggers `resendVerificationCode(email)` which requests a fresh code/token.
+4. Resend code triggers `resendVerificationCode(email)` which requests a fresh code.
 
 ---
 
@@ -79,13 +79,13 @@ Medusa tokens stay valid until they expire. `rejectOldTokens` in the backend ref
 
 When testing locally without an active SMTP email provider (such as SendGrid or Resend):
 - Medusa emits auth events (`auth.password_reset`, `auth.verification_requested`).
-- The backend subscriber (`apps/backend/src/subscribers/auth-notifications.ts`) logs generated tokens and codes to the backend terminal, but never in production:
+- The backend subscriber (`apps/backend/src/subscribers/emails.ts`) logs generated tokens and codes to the backend terminal, but never in production:
   ```
-  ⚡ [MEDUSA AUTH EVENT]
-  Event Name: auth.password_reset
-  Target Identity / Email: customer@example.com
-  🔑 Auth / Reset Token:
-  [token_string_here]
+  [Email is off] Password reset for customer@example.com:
+  <reset-link>
+
+  [Email is off] Verification code for customer@example.com:
+  <code_here>
   ```
 - Copy and paste the token directly into the storefront UI to verify or reset passwords during development.
 
@@ -104,7 +104,7 @@ When testing locally without an active SMTP email provider (such as SendGrid or 
 
 1. **Proxy / Middleware (`src/proxy.ts`)**:
    - Unauthenticated access to `/[countryCode]/account/*` redirects to `/[countryCode]/login`.
-   - Authenticated access to `/[countryCode]/login` or `/[countryCode]/register` redirects to `/[countryCode]/account`.
+   - The login and register routes redirect already signed-in users themselves, because `src/proxy.ts` cannot validate tokens.
 2. **Server-side Layout Guard (`src/app/[countryCode]/(main)/account/layout.tsx`)**:
    - Fetches current customer with `retrieveCustomer()`.
    - Redirects to login if session token is invalid or expired.

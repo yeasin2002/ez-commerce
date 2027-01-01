@@ -16,7 +16,7 @@ Here are additional documentations, whenever needed about these details make sur
 <!-- 1.Product -->
 # Product
 
-**EzCommerce Storefront** is a high-performance, production-ready direct-to-consumer (DTC) e-commerce storefront. While initially styled and seeded for sports apparel and football jerseys, it is architected as an extensible, multi-category storefront supporting apparel, electronics, accessories, and any physical goods.
+**EzCommerce Storefront** is a direct-to-consumer (DTC) e-commerce storefront. While initially styled and seeded for sports apparel and football jerseys, it is architected as an extensible, multi-category storefront supporting apparel, electronics, accessories, and any physical goods.
 
 It operates seamlessly as both a **responsive web application** and a **native mobile application** (Android & iOS) packaged with Capacitor.
 
@@ -29,11 +29,11 @@ It operates seamlessly as both a **responsive web application** and a **native m
 - **Cart & Wishlist**:
   - Slide-over cart sheet and dedicated cart page (`/cart`).
   - Real-time line item updates and promo codes.
-  - Wishlist (`/wishlist`), saved in the browser (`use-wishlist.ts`).
+  - Wishlist (`/wishlist`), saved in the customer's account when signed in and in the browser (`localStorage`) for guests, merged on login (`use-wishlist.ts`, `src/lib/data/wishlist.ts`).
 - **Checkout & Payments**:
   - Multi-step checkout flow (`/checkout`) supporting both guest and registered shoppers.
   - Region-aware shipping rates and tax calculations via Medusa backend.
-  - Cash on Delivery (COD). Stripe is planned.
+  - Cash on Delivery (COD) and optional SSLCommerz online payment.
 - **Customer Account Portal**:
   - Full account center (`/account`) with dedicated subpages:
     - Overview (`/account`)
@@ -134,7 +134,7 @@ apps/storefront/
 1. **All Customer Routes are Scoped**: Every route resides under `src/app/[countryCode]/`. Never create top-level un-scoped customer pages.
 2. **Proxy / Middleware Routing (`src/proxy.ts`)**:
    - Resolves country code from path, edge geo headers, or fallback (`NEXT_PUBLIC_DEFAULT_REGION`).
-   - Handles route guards: redirects unauthenticated users accessing `/account` to `/[countryCode]/login`, and redirects logged-in users away from auth pages to `/[countryCode]/account`.
+   - Handles route guards: redirects unauthenticated users accessing `/account` to `/[countryCode]/login`. (The login and register routes redirect already signed-in users themselves, because the proxy cannot validate tokens.)
 3. **Data Fetching Paradigm**:
    - Load what a page shows first on the server and pass it down as props (see the homepage and `shop/[id]/page.tsx`). Prices and stock are cached for 60 seconds; `useLiveProduct` refreshes them in the browser on the product page.
    - **Server Components & Server Actions (`src/lib/data/`)**: Always marked `"use server"`. Used for SSR data fetching, cart modifications, customer mutations, and order creation.
@@ -167,14 +167,14 @@ apps/storefront/
 - **Storefront Dev Port**: `http://localhost:8000` (`--port 8000`)
 
 ## Mobile & Capacitor Stack
-- **Capacitor Core**: `@capacitor/core` ^7.0.1, `@capacitor/cli` ^7.0.1
-- **Platforms**: `@capacitor/android` ^7.0.1, `@capacitor/ios` ^7.0.1
+- **Capacitor Core**: `@capacitor/core` ^7.6.11, `@capacitor/cli` ^7.6.11
+- **Platforms**: `@capacitor/android` ^7.6.11, `@capacitor/ios` ^7.6.11
 - **Plugins**:
-  - `@capacitor/app` (App state & minimize)
-  - `@capacitor/haptics` (Impact & notification haptic vibrations)
-  - `@capacitor/keyboard` (Keyboard display & viewport resizing)
-  - `@capacitor/splash-screen` (Native splash launch & dismiss)
-  - `@capacitor/status-bar` (Native status bar styling & theming)
+  - `@capacitor/app` ^7.1.2 (App state & minimize)
+  - `@capacitor/haptics` ^7.0.5 (Impact & notification haptic vibrations)
+  - `@capacitor/keyboard` ^7.0.6 (Keyboard display & viewport resizing)
+  - `@capacitor/splash-screen` ^7.0.5 (Native splash launch & dismiss)
+  - `@capacitor/status-bar` ^7.0.6 (Native status bar styling & theming)
 
 ## Environment Variables
 
@@ -185,6 +185,8 @@ apps/storefront/
 | `NEXT_PUBLIC_DEFAULT_REGION` | No | Default fallback country code | `bd` |
 | `NEXT_PUBLIC_BASE_URL` | No | Base storefront URL for absolute links | `http://localhost:8000` |
 | `NEXT_PUBLIC_STRIPE_KEY` | No | Stripe publishable key for card payments | — |
+| `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | No | `"true"` shows the Google sign-in button on web | `false` |
+| `NEXT_PUBLIC_SENTRY_DSN` | No | Sentry DSN for client/server error reporting | — |
 | `CAPACITOR_SERVER_URL` | No | Override server URL for Capacitor livereload | `http://localhost:8000` |
 | `MEDUSA_CLOUD_S3_HOSTNAME` | No | S3 bucket hostname for remote image optimization | — |
 | `MEDUSA_CLOUD_S3_PATHNAME` | No | S3 bucket pathname for remote image optimization | — |
