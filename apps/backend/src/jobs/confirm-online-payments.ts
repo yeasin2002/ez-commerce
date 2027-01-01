@@ -13,15 +13,17 @@ export default async function confirmOnlinePayments(container: MedusaContainer) 
   const service = container.resolve<OnlinePaymentModuleService>(ONLINE_PAYMENT_MODULE);
   if (!service.isEnabled) return;
 
-  const open = await service.listOnlinePayments(
-    {
-      status: ["pending", "paid"],
-      created_at: { $lt: new Date(Date.now() - 5 * MINUTE_MS) },
-    },
-    { take: 200, order: { created_at: "ASC" } }
-  );
+  const list = (status: "paid" | "pending") =>
+    service.listOnlinePayments(
+      { status, created_at: { $lt: new Date(Date.now() - 5 * MINUTE_MS) } },
+      { take: 200, order: { updated_at: "ASC" } }
+    );
+  // Money that waits for its order comes first
+  const open = [...(await list("paid")), ...(await list("pending"))];
   for (const { id, tran_id, created_at } of open) {
     try {
+      // To the end of the line, also when the check fails
+      await service.updateOnlinePayments({ id, updated_at: new Date() } as { id: string });
       const { result } = await confirmOnlinePaymentWorkflow(container).run({
         input: { tran_id, is_scheduled: true },
       });

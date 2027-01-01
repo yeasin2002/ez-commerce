@@ -668,6 +668,40 @@ medusaIntegrationTestRunner({
         expect((await getRecord(tranId)).status).toBe("needs_refund");
       });
 
+      it("checks paid ones first, and then those it checked longest ago", async () => {
+        await sql("delete from online_payment", []);
+        const service: any = getContainer().resolve("online_payment");
+        const list = service.listOnlinePayments.bind(service);
+        // Room for two of each kind in one run
+        const spy = jest
+          .spyOn(service, "listOnlinePayments")
+          .mockImplementation((filters, options: any) =>
+            list(filters, options?.take ? { ...options, take: 2 } : options)
+          );
+        const tranIds: string[] = [];
+        for (const minutes of [50, 40, 30, 20]) {
+          const tranId = await open(await createCart());
+          await sql(
+            `update online_payment set created_at = now() - interval '${minutes} minutes',
+              updated_at = now() - interval '${minutes} minutes' where tran_id = ?`,
+            [tranId]
+          );
+          tranIds.push(tranId);
+        }
+        const [, , waiting, paid] = tranIds;
+        gateway.pay(waiting);
+        gateway.pay(paid);
+        await sql("update online_payment set status = 'paid' where tran_id = ?", [paid]);
+
+        await confirmOnlinePayments(getContainer());
+        const first = [await getRecord(waiting), await getRecord(paid)];
+        await confirmOnlinePayments(getContainer());
+        spy.mockRestore();
+
+        expect(first.map(({ status }) => status)).toEqual(["pending", "completed"]);
+        expect((await getRecord(waiting)).status).toBe("completed");
+      });
+
       it("explains that the payment page is down, and keeps the cart", async () => {
         const cartId = await createCart();
         gateway.isDown = true;
