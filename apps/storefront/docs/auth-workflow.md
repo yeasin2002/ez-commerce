@@ -53,7 +53,7 @@ sequenceDiagram
    - On success, customer is redirected to `/[countryCode]/login`.
 
 ### D. Google Login (`/login/google`)
-Off by default. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` in the backend and `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` in the storefront. Hidden inside the Capacitor native app because Google blocks sign-in in WebViews.
+Off by default. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` in the backend and `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` in the storefront. Hidden inside the Capacitor native app because Google blocks sign-in in WebViews. Facebook (`/login/facebook`) works the same way with the `FACEBOOK_*` variables and `NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED=true`, but it only creates new accounts and never connects to an existing one.
 
 1. `startGoogleLogin` gets Google's address from Medusa and keeps its `state` in an httpOnly cookie for 10 minutes.
 2. Google sends the customer to `/login/google`. The page runs `finishGoogleLogin` from the browser, because `SameSite=Strict` cookies aren't sent with a request that comes from another site.

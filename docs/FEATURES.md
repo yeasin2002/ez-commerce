@@ -24,11 +24,12 @@ Developer reference for the features built across `apps/backend` (Medusa 2.25.8)
 
 ---
 
-## 2. Sessions and Google login
+## 2. Sessions, Google and Facebook login
 
 - **What it does:**
   - **Session invalidation:** `rejectOldTokens` checks cookie sessions and bearer JWTs on `/store`, `/admin`, `/auth`, and `/rbac` and rejects any token issued before the last password update on the linked `emailpass` auth identity (including Google logins linked to the same customer). `POST /store/customers/me/password` changes the password and returns a fresh JWT so the caller stays signed in. `deleted-customer-logins` cleans up auth identities when a customer is deleted (`customer.deleted`).
   - **Google OAuth login:** Connects a Google auth identity to an existing customer with the same email address (or creates a new customer). If the existing password account was never email-verified, the workflow removes the unverified password and clears stranger-entered profile/address details (keeping orders). Hidden inside the Capacitor native app because Google blocks sign-in in WebViews.
+  - **Facebook login:** Medusa has no Facebook provider, so `modules/facebook_auth` adds one. Facebook doesn't say whether it confirmed an email address, so a first Facebook login only creates a new customer. If the address already has an account, the customer must log in the way they did before. Not tested yet.
 - **Where the code is:**
   - `apps/backend/src/utils/password-session.ts`
   - `apps/backend/src/api/auth/middlewares.ts`
@@ -36,11 +37,12 @@ Developer reference for the features built across `apps/backend` (Medusa 2.25.8)
   - `apps/backend/src/workflows/change-customer-password.ts`, `connect-google-customer.ts`, `remove-customer-logins.ts`
   - `apps/backend/src/api/store/customers/google/route.ts`
   - `apps/backend/src/subscribers/deleted-customer-logins.ts`
-  - `apps/storefront/src/feature/auth/social-auth.tsx`
-  - `apps/storefront/src/app/[countryCode]/(auth)/login/google/page.tsx` and `google-callback.tsx`
+  - `apps/backend/src/modules/facebook_auth/service.ts`, `apps/backend/src/workflows/connect-facebook-customer.ts`, `apps/backend/src/api/store/customers/facebook/route.ts`
+  - `apps/storefront/src/feature/auth/social-auth.tsx` (both buttons), `social-callback.tsx`
+  - `apps/storefront/src/app/[countryCode]/(auth)/login/google/page.tsx` and `login/facebook/page.tsx`
   - `apps/storefront/src/lib/data/customer.ts`
-- **Environment variables:** Backend: `GOOGLE_CLIENT_ID` (switches on Google auth provider), `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`. Storefront: `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` (`"true"` shows the button on web).
-- **When not set:** Without `GOOGLE_CLIENT_ID`, only `emailpass` auth is registered. Without `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` (or inside the native app), the Google button is hidden. Session invalidation after password changes is always active.
+- **Environment variables:** Backend: `GOOGLE_CLIENT_ID` (switches on Google auth provider), `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, and the same three with `FACEBOOK_`. Storefront: `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` and `NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED` (`"true"` shows the button on web).
+- **When not set:** Without `GOOGLE_CLIENT_ID` and `FACEBOOK_CLIENT_ID`, only `emailpass` auth is registered. A button is hidden in the native app, and in a production build unless its `NEXT_PUBLIC_..._LOGIN_ENABLED` is `true`. `pnpm dev` always shows both; without keys they answer that the sign-in isn't available. Session invalidation after password changes is always active.
 - **Tests:** Backend: `apps/backend/integration-tests/http/sessions.spec.ts` and `google-login.spec.ts` (uses `fake-google.ts`) via `pnpm test:integration:http` in `apps/backend`. Storefront E2E: `apps/storefront/e2e/auth.spec.ts`, `forgot-password.spec.ts`, `platform.spec.ts` via `pnpm test:e2e` in `apps/storefront` (needs backend and storefront running).
 
 ---
