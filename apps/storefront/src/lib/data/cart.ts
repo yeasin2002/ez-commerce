@@ -519,12 +519,15 @@ async function forgetOrderedCart() {
 
 /**
  * Opens a payment page for the current cart. The order is placed once the payment is confirmed.
- * Redirects to the order when the cart turns out to be paid already.
+ * Redirects to the order when the cart turns out to be paid already. When an earlier payment arrived
+ * but goes back, the customer has to confirm with `payAgain` first.
  */
 export async function payOnline(
   countryCode: string,
+  payAgain: boolean,
 ): Promise<
-  { success: true; paymentUrl: string } | { success: false; error: string }
+  | { success: true; paymentUrl: string }
+  | { success: false; error: string; canPayAgain?: boolean }
 > {
   let orderId: string;
 
@@ -543,11 +546,23 @@ export async function payOnline(
     const result = await sdk.client.fetch<{
       order_id: string | null;
       redirect_url: string | null;
+      earlier_payment: "needs_refund" | "refunded" | null;
     }>(`/store/carts/${cart.id}/online-payment`, {
       method: "POST",
-      body: { country_code: countryCode },
+      body: { country_code: countryCode, pay_again: payAgain },
       headers: { ...(await getAuthHeaders()) },
     });
+    if (result.earlier_payment) {
+      const refund =
+        result.earlier_payment === "refunded"
+          ? "We have sent that money back to you."
+          : "We will send that money back to you.";
+      return {
+        success: false,
+        error: `We received your earlier payment, but couldn't place your order with it. ${refund} If you still want these items, you can pay again now, or choose another payment method.`,
+        canPayAgain: true,
+      };
+    }
     if (!result.order_id) {
       return { success: true, paymentUrl: result.redirect_url! };
     }

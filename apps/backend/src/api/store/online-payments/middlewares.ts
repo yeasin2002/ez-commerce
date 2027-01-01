@@ -4,6 +4,8 @@ import { rateLimit } from "../../../utils/rate-limit";
 
 export const StartOnlinePaymentSchema = z.object({
   country_code: z.string().regex(/^[a-z]{2}$/),
+  /** Needed once an earlier payment for this cart arrived and goes back */
+  pay_again: z.boolean().optional(),
 });
 
 export type StartOnlinePaymentSchema = z.infer<typeof StartOnlinePaymentSchema>;

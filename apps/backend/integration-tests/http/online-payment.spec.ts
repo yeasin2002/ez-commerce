@@ -123,14 +123,18 @@ medusaIntegrationTestRunner({
       return cartId;
     };
 
-    const start = (cartId: string) =>
-      post(`/store/carts/${cartId}/online-payment`, { country_code: "bd" });
+    const start = (cartId: string, body: object = {}) =>
+      post(`/store/carts/${cartId}/online-payment`, { country_code: "bd", ...body });
     /** Opens the payment page and returns its transaction ID */
-    const open = async (cartId: string) => {
-      const { data, status } = await start(cartId);
+    const open = async (cartId: string, body?: object) => {
+      const { data, status } = await start(cartId, body);
       expect(status).toBe(200);
       const { tran_id } = gateway.sessions.at(-1)!;
-      expect(data).toEqual({ order_id: null, redirect_url: `http://gateway.test/${tran_id}` });
+      expect(data).toEqual({
+        order_id: null,
+        redirect_url: `http://gateway.test/${tran_id}`,
+        earlier_payment: null,
+      });
       return tran_id;
     };
     const confirm = (tranId: string) => post(`/store/online-payments/${tranId}/confirm`);
@@ -431,7 +435,7 @@ medusaIntegrationTestRunner({
         await expectRefundOnce(tranId);
         // The customer can pay for the new cart
         await selectProvider(cartId);
-        gateway.pay(await open(cartId));
+        gateway.pay(await open(cartId, { pay_again: true }));
       });
 
       it("records an item that sold out while the customer paid", async () => {
@@ -518,7 +522,7 @@ medusaIntegrationTestRunner({
           expect(await getOrders(cartId)).toHaveLength(0);
 
           await selectProvider(cartId);
-          const next = await open(cartId);
+          const next = await open(cartId, { pay_again: true });
           gateway.pay(next);
           expect((await confirm(next)).data.status).toBe("completed");
         });
@@ -596,12 +600,15 @@ medusaIntegrationTestRunner({
 
         const second = await start(cartId);
 
-        expect(second.status).toBe(400);
-        expect(second.data.message).toContain("We received your earlier payment");
+        expect(second.data).toEqual({
+          order_id: null,
+          redirect_url: null,
+          earlier_payment: "needs_refund",
+        });
         expect(gateway.sessions).toHaveLength(1);
         expect((await getRecord(first)).status).toBe("needs_refund");
         // Now they know, and may decide to pay again
-        await open(cartId);
+        await open(cartId, { pay_again: true });
       });
 
       it("lets staff note a refund they made in the SSLCommerz panel", async () => {

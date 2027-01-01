@@ -20,6 +20,7 @@ export function PlaceOrderButton({
   const queryClient = useQueryClient();
   const isSubmitting = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [canPayAgain, setCanPayAgain] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   // "Back" on the payment page can restore this page as it was, with a disabled button
@@ -39,7 +40,9 @@ export function PlaceOrderButton({
 
     startTransition(async () => {
       try {
-        const result = await (isOnline ? payOnline : placeOrder)(countryCode);
+        const result = await (isOnline
+          ? payOnline(countryCode, canPayAgain)
+          : placeOrder(countryCode));
         if (result.success) {
           window.location.assign(result.paymentUrl);
           // Stays disabled until the browser has left for the payment page
@@ -47,6 +50,7 @@ export function PlaceOrderButton({
           return;
         }
         setError(result.error);
+        setCanPayAgain("canPayAgain" in result && !!result.canPayAgain);
       } catch (e) {
         // Success redirects to the confirmation page by throwing.
         queryClient.removeQueries({ queryKey: CART_QUERY_KEY });
@@ -70,7 +74,7 @@ export function PlaceOrderButton({
         onClick={handleClick}
         className={`${stepButtonClass} w-full h-12`}
       >
-        {isPending ? "Please wait..." : label}
+        {isPending ? "Please wait..." : canPayAgain ? "Pay again" : label}
       </Button>
     </div>
   );

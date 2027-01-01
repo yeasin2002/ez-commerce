@@ -17,20 +17,40 @@ import { confirmOnlinePaymentWorkflow } from "./confirm-online-payment";
 
 export const SSLCOMMERZ_PROVIDER = "pp_sslcommerz_sslcommerz";
 
-export type StartOnlinePaymentInput = { cart_id: string; country_code: string };
+export type StartOnlinePaymentInput = {
+  cart_id: string;
+  country_code: string;
+  /** The customer knows that an earlier payment arrived and goes back */
+  pay_again?: boolean;
+};
 
-/** The customer may have paid already without us knowing. Then they must not pay again. */
+type EarlierPayments = {
+  order_id: string | null;
+  earlier_payment: "needs_refund" | "refunded" | null;
+};
+
+/**
+ * The customer may have paid already without us knowing. Then they must not pay again. When an
+ * earlier payment arrived but goes back, they must know that before they pay again.
+ */
 const settleEarlierAttemptsStep = createStep(
   "settle-earlier-attempts",
-  async ({ cart_id }: { cart_id: string }, { container }) => {
-    const attempts = await container
-      .resolve<OnlinePaymentModuleService>(ONLINE_PAYMENT_MODULE)
-      .listOnlinePayments({ cart_id, status: ["pending", "paid", "completed"] });
+  async (
+    { cart_id, pay_again }: { cart_id: string; pay_again?: boolean },
+    { container }
+  ) => {
+    const service = container.resolve<OnlinePaymentModuleService>(ONLINE_PAYMENT_MODULE);
+    const attempts = await service.listOnlinePayments({
+      cart_id,
+      status: ["pending", "paid", "completed"],
+    });
 
-    let isGoingBack = false;
+    const goingBack: string[] = [];
     for (const { tran_id } of attempts) {
       const { result } = await confirmOnlinePaymentWorkflow(container).run({ input: { tran_id } });
-      if (result.status === "completed") return new StepResponse(result.order_id);
+      if (result.status === "completed") {
+        return new StepResponse<EarlierPayments>({ order_id: result.order_id, earlier_payment: null });
+      }
       if (result.status === "paid") {
         throw new MedusaError(
           // Medusa hides the message of a CONFLICT
@@ -38,15 +58,26 @@ const settleEarlierAttemptsStep = createStep(
           "We received your payment and are still creating your order. Please don't pay again."
         );
       }
-      isGoingBack ||= result.status === "needs_refund" || result.status === "refunded";
+      if (result.status === "needs_refund" || result.status === "refunded") {
+        goingBack.push(result.status);
+      }
     }
-    if (isGoingBack) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        "We received your earlier payment, but couldn't place your order with it. We will send that money back to you. If you still want these items, you can pay again now, or choose another payment method."
-      );
+    // One that only turned up just now is news, even to a customer who chose to pay again
+    if (!pay_again) {
+      const known = await service.listOnlinePayments({
+        cart_id,
+        status: ["needs_refund", "refunded"],
+      });
+      goingBack.push(...known.map(({ status }) => status));
     }
-    return new StepResponse(null);
+    return new StepResponse<EarlierPayments>({
+      order_id: null,
+      earlier_payment: goingBack.includes("needs_refund")
+        ? "needs_refund"
+        : goingBack.length
+          ? "refunded"
+          : null,
+    });
   }
 );
 
@@ -165,9 +196,16 @@ const openPaymentPageStep = createStep(
 export const startOnlinePaymentWorkflow = createWorkflow(
   "start-online-payment",
   function (input: StartOnlinePaymentInput) {
-    const order_id = settleEarlierAttemptsStep({ cart_id: input.cart_id });
+    const earlier = settleEarlierAttemptsStep({
+      cart_id: input.cart_id,
+      pay_again: input.pay_again,
+    });
 
-    const redirect_url = when("cart-has-no-order", { order_id }, ({ order_id }) => !order_id).then(() => {
+    const redirect_url = when(
+      "customer-can-pay",
+      { earlier },
+      ({ earlier }) => !earlier.order_id && !earlier.earlier_payment
+    ).then(() => {
       const key = transform({ input }, ({ input }) => `online-payment:${input.cart_id}`);
       acquireLockStep({ key, timeout: 30, ttl: 120 });
       const url = openPaymentPageStep(input);
@@ -175,6 +213,10 @@ export const startOnlinePaymentWorkflow = createWorkflow(
       return url;
     });
 
-    return new WorkflowResponse({ order_id, redirect_url });
+    return new WorkflowResponse({
+      order_id: earlier.order_id,
+      earlier_payment: earlier.earlier_payment,
+      redirect_url,
+    });
   }
 );
