@@ -9,7 +9,9 @@ x-backend: &backend
   init: true
   environment: &backend-environment
     NODE_ENV: production
-    DATABASE_URL: postgres://medusa:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/medusa
+    # The database below has no SSL and is only reachable inside this server. Without sslmode Medusa
+    # would insist on SSL for migrations. For another database, see "Another database" in README.md.
+    DATABASE_URL: postgres://medusa:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/medusa?sslmode=disable
     REDIS_URL: redis://redis:6379
     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
     COOKIE_SECRET: ${COOKIE_SECRET:?Set COOKIE_SECRET}

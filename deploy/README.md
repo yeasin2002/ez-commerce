@@ -22,9 +22,9 @@ dc exec backend node node_modules/@medusajs/cli/cli.js user -e you@example.com -
 dc up -d --build
 ```
 
-The first start fills the empty database with the regions, shipping prices and **sample products** of `apps/backend/src/migration-scripts/initial-data-seed.ts`. Check the prices and replace the products before you open the store.
+The first start fills the empty database with the regions, shipping prices and **sample products** of `apps/backend/src/migration-scripts/initial-data-seed.ts`. The sample products are drafts, so customers can't see or order them and the store starts empty. Check the shipping prices, then add your own products, or edit a sample and set it to Published in the admin.
 
-The backend refuses to start when `JWT_SECRET` or `COOKIE_SECRET` is missing or still the default, or when an address of the store is missing.
+The backend refuses to start when `JWT_SECRET` or `COOKIE_SECRET` is missing or still the default, or when an address of the store isn't a public https address.
 
 After you fill in the SSLCommerz values, start again and offer online payment once:
 
@@ -41,6 +41,18 @@ bash backup.sh && git pull && dc up -d --build
 The `migrate` service updates the database before the new backend starts. If it fails, the backend stays off: read `dc logs migrate`.
 
 The storefront image contains the publishable key, the domains and the other `NEXT_PUBLIC_` and `MEDUSA_CLOUD_` values. Build it again after changing one.
+
+## Another database
+
+The database in this setup has no SSL, because only the containers of this server can reach it. That is why its address ends with `?sslmode=disable`. Never use that for a database on another server.
+
+For a managed database, change `DATABASE_URL` in `docker-compose.production.yml`. The end of the address decides how the connection is protected:
+
+- `?sslmode=verify-full` encrypts it and checks the certificate. Use this when the provider has a certificate from a public authority.
+- `?sslmode=verify-full&sslrootcert=/run/db-ca.pem` does the same with the provider's own CA certificate. Mount that file into the `migrate` and `backend` services.
+- `?sslmode=no-verify` encrypts it without checking the certificate. Use it only on a private network.
+
+Don't leave `sslmode` out: migrations would use SSL, but the running store would not. Migrations always encrypt the connection to a managed database, but Medusa doesn't check the certificate for them. `backup.sh` and `restore.sh` only work with the bundled database, so use the backups of the provider.
 
 ## Backups
 
