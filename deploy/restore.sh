@@ -19,8 +19,8 @@ old="medusa_before_$(date +%Y%m%d_%H%M%S)"
 $COMPOSE stop backend
 trap '$COMPOSE up -d backend' EXIT # Also brings the store back when a step below fails
 sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('medusa', 'medusa_restored')" > /dev/null
-sql "ALTER DATABASE medusa RENAME TO $old"
-sql 'ALTER DATABASE medusa_restored RENAME TO medusa'
+# Together, so the store never ends up without a database
+sql "BEGIN; ALTER DATABASE medusa RENAME TO $old; ALTER DATABASE medusa_restored RENAME TO medusa; COMMIT"
 # Waiting events and cached data belong to the old database
 $COMPOSE exec -T redis redis-cli FLUSHALL < /dev/null
 
