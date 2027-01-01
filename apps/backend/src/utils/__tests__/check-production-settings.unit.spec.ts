@@ -26,6 +26,21 @@ describe("checkProductionSettings", () => {
     expect(check({ BACKEND_PUBLIC_URL: undefined })).toThrow("BACKEND_PUBLIC_URL");
   });
 
+  it("refuses addresses that customers can't open safely", () => {
+    for (const address of [
+      "http://shop.example",
+      "shop.example",
+      "https://localhost:8000",
+      "https://store.localhost",
+      "https://127.0.0.1",
+      "https://[::1]:9000",
+    ]) {
+      expect(check({ STOREFRONT_URL: address })).toThrow("STOREFRONT_URL");
+      expect(check({ BACKEND_PUBLIC_URL: address })).toThrow("BACKEND_PUBLIC_URL");
+    }
+    expect(check({ STOREFRONT_URL: "https://localhost-shop.example" })).not.toThrow();
+  });
+
   it("allows everything outside production", () => {
     expect(() => checkProductionSettings({ NODE_ENV: "development" })).not.toThrow();
   });
