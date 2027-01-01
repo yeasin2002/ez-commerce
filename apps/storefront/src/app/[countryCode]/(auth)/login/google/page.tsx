@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { GoogleCallback } from "./google-callback";
+import { SocialCallback } from "@/feature/auth/social-callback";
 
 export const metadata: Metadata = {
   title: "Signing In",
@@ -16,7 +16,8 @@ export default async function GoogleCallbackPage({
   const { code, state } = await searchParams;
 
   return (
-    <GoogleCallback
+    <SocialCallback
+      provider="google"
       countryCode={countryCode}
       code={String(code ?? "")}
       state={String(state ?? "")}

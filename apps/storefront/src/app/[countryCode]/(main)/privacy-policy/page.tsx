@@ -25,7 +25,7 @@ const BROWSER_STORAGE = [
     kept: "At most 1 hour",
   },
   {
-    what: "A code that connects your browser to a sign-in with Google",
+    what: "A code that connects your browser to a sign-in with Google or Facebook",
     kept: "Until you are signed in, at most 10 minutes",
   },
   {
@@ -69,6 +69,11 @@ export default async function PrivacyPolicyPage({
           <strong>If you sign in with Google:</strong> when the store offers
           this, Google gives us your name, email address, profile picture
           address and Google account number. We never see your Google password.
+        </li>
+        <li>
+          <strong>If you sign in with Facebook:</strong> when the store offers
+          this, Facebook gives us your name, email address and an account number
+          for this store. We never see your Facebook password.
         </li>
         <li>
           <strong>When you review a product:</strong> your rating and text. If

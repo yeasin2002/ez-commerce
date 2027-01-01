@@ -9,18 +9,19 @@ import {
   getAuthHeaders,
   getCacheTag,
   getCartId,
-  getGoogleLogin,
   getPendingCustomer,
   getPendingVerification,
+  getSocialLogin,
   removeAuthToken,
   removeCartId,
-  removeGoogleLogin,
   removePendingCustomer,
   removePendingVerification,
+  removeSocialLogin,
   setAuthToken,
-  setGoogleLogin,
   setPendingCustomer,
   setPendingVerification,
+  setSocialLogin,
+  type SocialProvider,
 } from "./cookies";
 
 export type CustomerAuthState =
@@ -302,44 +303,60 @@ async function startSession(token: string) {
   }
 }
 
-// Returns the address of Google's sign-in page.
-export async function startGoogleLogin(
+const PROVIDER_NAMES = { google: "Google", facebook: "Facebook" };
+
+// Returns the address of the sign-in page of Google or Facebook.
+export async function startSocialLogin(
+  provider: SocialProvider,
   countryCode: string,
   toCheckout: boolean,
 ): Promise<{ location: string } | { error: string }> {
   if (!/^[a-z]{2}$/.test(countryCode)) return { error: "Unknown country." };
+  if (!Object.hasOwn(PROVIDER_NAMES, provider)) {
+    return { error: "Unknown sign-in." };
+  }
 
   try {
-    const result = await sdk.auth.login("customer", "google", {});
+    const result = await sdk.auth.login("customer", provider, {});
     if (typeof result === "object" && "location" in result) {
       const state = new URL(result.location).searchParams.get("state")!;
-      await setGoogleLogin({ state, countryCode, toCheckout });
+      await setSocialLogin({ provider, state, countryCode, toCheckout });
       return { location: result.location };
     }
   } catch (error) {
-    console.error("[Google Login Error]", error);
+    console.error("[Social Login Error]", error);
   }
-  return { error: "Google sign-in isn't available right now." };
+  return {
+    error: `${PROVIDER_NAMES[provider]} sign-in isn't available right now.`,
+  };
 }
 
-export type GoogleLoginResult =
-  | { state: "error" }
+export type SocialLoginResult =
+  | { state: "error"; error?: string }
   | { state: "success"; destination: string; passwordRemoved: boolean };
 
-// Finishes the login after Google sends the customer back.
-export async function finishGoogleLogin(
+// Finishes the login after Google or Facebook sends the customer back.
+export async function finishSocialLogin(
+  provider: SocialProvider,
   code: string,
   state: string,
-): Promise<GoogleLoginResult> {
-  const pending = await getGoogleLogin();
-  await removeGoogleLogin();
+): Promise<SocialLoginResult> {
+  const pending = await getSocialLogin();
+  await removeSocialLogin();
 
   // Only accepts the answer to a login that this browser started. Otherwise a
   // prepared link could sign someone in to another person's account.
-  if (!code || !pending || pending.state !== state) return { state: "error" };
+  if (
+    !code ||
+    !pending ||
+    pending.provider !== provider ||
+    pending.state !== state
+  ) {
+    return { state: "error" };
+  }
 
   try {
-    const token = await sdk.auth.callback("customer", "google", {
+    const token = await sdk.auth.callback("customer", provider, {
       code,
       state,
     });
@@ -348,7 +365,7 @@ export async function finishGoogleLogin(
     const headers = { authorization: `Bearer ${token}` };
     const { password_removed } = await sdk.client.fetch<{
       password_removed: boolean;
-    }>("/store/customers/google", { method: "POST", headers });
+    }>(`/store/customers/${pending.provider}`, { method: "POST", headers });
 
     // The first token doesn't know the customer yet
     const session = await sdk.auth.refresh(headers);
@@ -363,8 +380,10 @@ export async function finishGoogleLogin(
       passwordRemoved: password_removed,
     };
   } catch (error) {
-    console.error("[Google Login Error]", error);
-    return { state: "error" };
+    console.error("[Social Login Error]", error);
+    // The store explains why an account can't be connected
+    const { status, message } = error as Partial<FetchError>;
+    return { state: "error", error: status === 400 ? message : undefined };
   }
 }
 

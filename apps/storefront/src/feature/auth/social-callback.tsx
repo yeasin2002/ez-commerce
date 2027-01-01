@@ -1,30 +1,35 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { finishGoogleLogin } from "@/lib/data/customer";
+import { finishSocialLogin } from "@/lib/data/customer";
+import type { SocialProvider } from "@/lib/data/cookies";
 import { WISHLIST_QUERY_KEY } from "@/lib/hooks/use-wishlist";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-interface GoogleCallbackProps {
+interface SocialCallbackProps {
+  provider: SocialProvider;
   countryCode: string;
   code: string;
   state: string;
 }
 
 // Runs in the browser, because the login cookies aren't sent with the request
-// that comes from Google's site.
-export function GoogleCallback({
+// that comes from the site of Google or Facebook.
+export function SocialCallback({
+  provider,
   countryCode,
   code,
   state,
-}: GoogleCallbackProps) {
+}: SocialCallbackProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const hasStarted = useRef(false);
   const [hasFailed, setHasFailed] = useState(false);
+  const [error, setError] = useState<string>();
+  const name = provider === "google" ? "Google" : "Facebook";
   const [nextPage, setNextPage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,9 +37,10 @@ export function GoogleCallback({
     if (hasStarted.current) return;
     hasStarted.current = true;
 
-    finishGoogleLogin(code, state)
+    finishSocialLogin(provider, code, state)
       .then((result) => {
         if (result.state === "error") {
+          setError(result.error);
           setHasFailed(true);
           return;
         }
@@ -46,16 +52,17 @@ export function GoogleCallback({
         }
       })
       .catch(() => setHasFailed(true));
-  }, [code, state, queryClient, router]);
+  }, [provider, code, state, queryClient, router]);
 
   if (hasFailed) {
     return (
       <div role="alert" className="space-y-5 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">
-          Google sign-in didn&apos;t work
+          {name} sign-in didn&apos;t work
         </h1>
         <p className="text-sm text-muted-foreground">
-          The sign-in was cancelled or took too long. Please try again.
+          {error ??
+            "The sign-in was cancelled or took too long. Please try again."}
         </p>
         <Button asChild className="w-full h-10 rounded-full">
           <Link href={`/${countryCode}/login`}>Back to login</Link>

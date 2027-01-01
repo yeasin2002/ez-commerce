@@ -168,16 +168,19 @@ export const removePendingVerification = async () => {
   });
 };
 
-export type GoogleLogin = {
+export type SocialProvider = "google" | "facebook";
+
+export type SocialLogin = {
+  provider: SocialProvider;
   state: string;
   countryCode: string;
   toCheckout: boolean;
 };
 
-// Ties the answer from Google to the browser that started the login.
-export const setGoogleLogin = async (login: GoogleLogin) => {
+// Ties the answer from Google or Facebook to the browser that started the login.
+export const setSocialLogin = async (login: SocialLogin) => {
   const cookies = await nextCookies();
-  cookies.set("_medusa_google_login", JSON.stringify(login), {
+  cookies.set("_medusa_social_login", JSON.stringify(login), {
     maxAge: 60 * 10,
     httpOnly: true,
     sameSite: "strict",
@@ -185,20 +188,20 @@ export const setGoogleLogin = async (login: GoogleLogin) => {
   });
 };
 
-export const getGoogleLogin = async (): Promise<GoogleLogin | null> => {
+export const getSocialLogin = async (): Promise<SocialLogin | null> => {
   const cookies = await nextCookies();
-  const value = cookies.get("_medusa_google_login")?.value;
+  const value = cookies.get("_medusa_social_login")?.value;
 
   try {
-    return value ? (JSON.parse(value) as GoogleLogin) : null;
+    return value ? (JSON.parse(value) as SocialLogin) : null;
   } catch {
     return null;
   }
 };
 
-export const removeGoogleLogin = async () => {
+export const removeSocialLogin = async () => {
   const cookies = await nextCookies();
-  cookies.set("_medusa_google_login", "", {
+  cookies.set("_medusa_social_login", "", {
     maxAge: -1,
   });
 };

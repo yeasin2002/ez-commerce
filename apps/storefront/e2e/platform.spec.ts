@@ -10,7 +10,9 @@ import {
 test("the login pages have no dead social buttons", async ({ page }) => {
   for (const path of ["/bd/login", "/bd/register"]) {
     await page.goto(path);
-    await expect(page.getByRole("button", { name: "Facebook" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Facebook" })).toHaveCount(
+      process.env.NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED === "true" ? 1 : 0,
+    );
     await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(
       process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === "true" ? 1 : 0,
     );
