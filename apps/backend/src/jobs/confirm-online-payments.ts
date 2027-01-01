@@ -22,7 +22,9 @@ export default async function confirmOnlinePayments(container: MedusaContainer) 
   );
   for (const { id, tran_id, created_at } of open) {
     try {
-      const { result } = await confirmOnlinePaymentWorkflow(container).run({ input: { tran_id } });
+      const { result } = await confirmOnlinePaymentWorkflow(container).run({
+        input: { tran_id, is_scheduled: true },
+      });
       if (
         result.status === "pending" &&
         new Date(created_at).getTime() < Date.now() - EXPIRES_AFTER_MS

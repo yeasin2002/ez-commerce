@@ -31,6 +31,8 @@ export type ConfirmOnlinePaymentInput = {
   tran_id: string;
   /** Speeds up the check. It may come from the browser, so it proves nothing. */
   val_id?: string;
+  /** Only the job's tries to create the order are counted */
+  is_scheduled?: boolean;
 };
 
 const getRecords = (container: MedusaContainer) =>
@@ -136,7 +138,11 @@ export const settlePayment = (
   );
 
 /** Creates the order for money we have, or says why it has to go back. */
-const placePaidOrder = async (record: OnlinePaymentRecord, container: MedusaContainer) => {
+const placePaidOrder = async (
+  record: OnlinePaymentRecord,
+  is_scheduled: boolean,
+  container: MedusaContainer
+) => {
   const paymentModule = container.resolve(Modules.PAYMENT);
   const { tran_id, cart_id, payment_session_id } = record;
   const amount = Number(record.amount);
@@ -174,7 +180,8 @@ const placePaidOrder = async (record: OnlinePaymentRecord, container: MedusaCont
       .error(`Online payment ${tran_id} has no order yet. ${issue}`);
   }
 
-  const tries = record.tries + 1;
+  // A customer who keeps asking must not use up the tries
+  const tries = record.tries + (is_scheduled ? 1 : 0);
   const last = PERMANENT_ERRORS.includes(error?.type ?? "") || tries >= MAX_TRIES;
   return (
     (await settlePayment(record, container, issue, { last })) ??
@@ -184,8 +191,10 @@ const placePaidOrder = async (record: OnlinePaymentRecord, container: MedusaCont
 
 const placePaidOrderStep = createStep(
   "place-paid-order",
-  async ({ record }: { record: OnlinePaymentRecord }, { container }) =>
-    new StepResponse(await placePaidOrder(record, container))
+  async (
+    { record, is_scheduled }: { record: OnlinePaymentRecord; is_scheduled?: boolean },
+    { container }
+  ) => new StepResponse(await placePaidOrder(record, !!is_scheduled, container))
 );
 
 /**
@@ -202,7 +211,10 @@ export const confirmOnlinePaymentWorkflow = createWorkflow(
 
     const checked = checkGatewayStep(input);
     const placed = when("payment-is-paid", { checked }, ({ checked }) => checked.record.status === "paid").then(() =>
-      placePaidOrderStep({ record: checked.record as unknown as OnlinePaymentRecord })
+      placePaidOrderStep({
+        record: checked.record as unknown as OnlinePaymentRecord,
+        is_scheduled: input.is_scheduled,
+      })
     );
     const record = transform(
       { checked, placed },

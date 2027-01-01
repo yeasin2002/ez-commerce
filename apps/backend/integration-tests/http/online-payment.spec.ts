@@ -633,6 +633,25 @@ medusaIntegrationTestRunner({
         expect(gateway.sessions).toHaveLength(1);
       });
 
+      it("keeps trying for an hour, however often the customer asks", async () => {
+        const cartId = await createCart();
+        const tranId = await open(cartId);
+        gateway.pay(tranId);
+        await makeOld(tranId, "10 minutes");
+        const broken = jest
+          .spyOn(getContainer().resolve(Modules.ORDER) as any, "createOrders")
+          .mockRejectedValue(new Error("Database is down"));
+        const statuses: string[] = [];
+        for (let i = 0; i < 8; i++) statuses.push((await confirm(tranId)).data.status);
+        for (let i = 0; i < 5; i++) await confirmOnlinePayments(getContainer());
+        statuses.push((await getRecord(tranId)).status);
+        await confirmOnlinePayments(getContainer());
+        broken.mockRestore();
+
+        expect(statuses).toEqual(Array(9).fill("paid"));
+        expect((await getRecord(tranId)).status).toBe("needs_refund");
+      });
+
       it("explains that the payment page is down, and keeps the cart", async () => {
         const cartId = await createCart();
         gateway.isDown = true;
