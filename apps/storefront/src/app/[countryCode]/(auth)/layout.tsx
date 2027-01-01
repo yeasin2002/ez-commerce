@@ -24,7 +24,7 @@ export default async function AuthLayout({
     <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row font-sans transition-colors duration-200">
       {/* Left Column: Centered Form Container */}
       <div className="relative w-full md:w-1/2 min-h-screen md:min-h-0 flex flex-col justify-center items-center px-6 py-12 sm:px-12 lg:px-20 pt-safe pb-safe">
-        <div className="absolute top-0 right-0 pt-safe">
+        <div className="absolute top-0 left-20 pt-safe">
           <Button
             asChild
             variant="outline"
