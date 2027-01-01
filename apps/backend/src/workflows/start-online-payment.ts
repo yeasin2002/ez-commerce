@@ -27,6 +27,7 @@ const settleEarlierAttemptsStep = createStep(
       .resolve<OnlinePaymentModuleService>(ONLINE_PAYMENT_MODULE)
       .listOnlinePayments({ cart_id, status: ["pending", "paid", "completed"] });
 
+    let isGoingBack = false;
     for (const { tran_id } of attempts) {
       const { result } = await confirmOnlinePaymentWorkflow(container).run({ input: { tran_id } });
       if (result.status === "completed") return new StepResponse(result.order_id);
@@ -37,6 +38,13 @@ const settleEarlierAttemptsStep = createStep(
           "We received your payment and are still creating your order. Please don't pay again."
         );
       }
+      isGoingBack ||= result.status === "needs_refund" || result.status === "refunded";
+    }
+    if (isGoingBack) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "We received your earlier payment, but couldn't place your order with it. We will send that money back to you. If you still want these items, you can pay again now, or choose another payment method."
+      );
     }
     return new StepResponse(null);
   }

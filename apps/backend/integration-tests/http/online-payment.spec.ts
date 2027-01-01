@@ -583,6 +583,22 @@ medusaIntegrationTestRunner({
         });
       });
 
+      it("tells a customer who wants to pay again that the first payment arrived", async () => {
+        const cartId = await createCart();
+        const first = await open(cartId);
+        gateway.pay(first);
+        await selectProvider(cartId);
+
+        const second = await start(cartId);
+
+        expect(second.status).toBe(400);
+        expect(second.data.message).toContain("We received your earlier payment");
+        expect(gateway.sessions).toHaveLength(1);
+        expect((await getRecord(first)).status).toBe("needs_refund");
+        // Now they know, and may decide to pay again
+        await open(cartId);
+      });
+
       it("lets staff note a refund they made in the SSLCommerz panel", async () => {
         const cartId = await createCart();
         const tranId = await open(cartId);
