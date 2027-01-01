@@ -1,5 +1,7 @@
 <!-- 0. Reference -->
 # 0. Reference for more details
+Read `docs/PROJECT-GUIDE.md` in the repository root first: current state, rules and easy mistakes.
+
 Here are additional documentations, whenever needed about these details make sure to read them:
 
 - @BRD-Ecommerce-Platform.md

@@ -1,3 +1,5 @@
+> Read `docs/PROJECT-GUIDE.md` in the repository root first: current state, rules and easy mistakes.
+
 # Product Overview
 
 **ez-commerce** is a headless e-commerce backend built on [Medusa v2](https://docs.medusajs.com). It provides core commerce primitives — products, variants, inventory, regions, sales channels, shipping, and tax — that can be consumed by any frontend or storefront.

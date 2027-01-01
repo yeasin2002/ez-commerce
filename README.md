@@ -164,6 +164,8 @@ pnpm dev
 ## 📖 Documentation
 
 - [Store Owner Guide](docs/OWNER-GUIDE.md) — plain-English guide to the custom admin pages and pre-launch checklist
+- **[All documentation](docs/README.md)** — start here
+- [Project Guide](docs/PROJECT-GUIDE.md) — how the project works, rules and easy mistakes, for developers and new AI sessions
 - [To-do List](docs/TODO.md) — what is done, what is left and what to do next
 - [SMS Guide](docs/SMS-GUIDE.md) — companies, prices, where SMS is needed and how to build it (not built yet)
 - [Google and Facebook Login Setup](docs/SOCIAL-LOGIN-SETUP.md) — how to get the keys, where to put them, and common errors
