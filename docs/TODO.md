@@ -77,7 +77,7 @@ More detail is in the checklist at the end of [OWNER-GUIDE.md](OWNER-GUIDE.md).
 
 | # | Task | Why | Size |
 |---|---|---|---|
-| B1 | SMS for order confirmation, shipping and delivery | Your plan asks for email or SMS, and only email exists | M |
+| B1 | SMS for order confirmation and shipping. Plan: [SMS-GUIDE.md](SMS-GUIDE.md) | Your plan asks for email or SMS, and only email exists | M |
 | B2 | Login with phone number | Your plan lists it as an option. Needs B1 | M |
 | B3 | Size guide on product pages | Fewer wrong sizes and returns | S |
 | B4 | "Notify me" for sold-out products | Brings customers back. Medusa has a guide for it | M |
