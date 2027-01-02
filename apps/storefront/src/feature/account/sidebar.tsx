@@ -13,9 +13,7 @@ import { CART_QUERY_KEY } from "@/lib/hooks/api/use-cart";
 import { signOutWithWishlist } from "@/lib/hooks/use-wishlist";
 import { cn } from "@/lib/utils";
 import {
-  IconDashboard,
-  IconHeart,
-  IconLogout,
+  IconDashboard,  IconLogout,
   IconMapPin,
   IconMenu2,
   IconShield,
@@ -55,12 +53,6 @@ export function Sidebar({ countryCode }: SidebarProps) {
       name: "Addresses",
       href: `/${countryCode}/account/addresses`,
       icon: <IconMapPin size={18} className="shrink-0" />,
-      exact: false,
-    },
-    {
-      name: "Wishlist",
-      href: `/${countryCode}/wishlist`,
-      icon: <IconHeart size={18} className="shrink-0" />,
       exact: false,
     },
     {
