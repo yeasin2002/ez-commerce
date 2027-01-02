@@ -16,6 +16,9 @@ export const passwordResetLink = (token: string, countryCode: unknown) =>
 export const productLink = (handle: string, countryCode: unknown) =>
   page(countryCode, `/shop/${encodeURIComponent(handle)}`);
 
+export const restoreCartLink = (token: string, countryCode: unknown) =>
+  page(countryCode, `/restore-cart?token=${encodeURIComponent(token)}`);
+
 /** Opening it only shows a page with a button, because mail scanners open links as well. */
 export const unsubscribeLink = (token: string) =>
   page(undefined, `/unsubscribe?token=${encodeURIComponent(token)}`);

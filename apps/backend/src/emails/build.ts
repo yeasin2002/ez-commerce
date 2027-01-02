@@ -3,10 +3,14 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { createHash } from "crypto";
 import { STORE_CONTENT_MODULE } from "../modules/store_content";
 import type StoreContentModuleService from "../modules/store_content/service";
+import { CART_REMINDER_MODULE } from "../modules/cart_reminder";
+import type CartReminderModuleService from "../modules/cart_reminder/service";
 import { NEWSLETTER_MODULE } from "../modules/newsletter";
 import type NewsletterModuleService from "../modules/newsletter/service";
 import { STOCK_ALERT_MODULE } from "../modules/stock_alert";
 import type StockAlertModuleService from "../modules/stock_alert/service";
+import { getAbandonedCartEmail } from "../utils/abandoned-carts";
+import { getPersonalisation } from "../utils/personalisation";
 import { EmailBody, renderEmail } from "./layout";
 import { sealToken } from "./link-token";
 import {
@@ -14,6 +18,7 @@ import {
   orderLink,
   passwordResetLink,
   productLink,
+  restoreCartLink,
   unsubscribeLink,
 } from "./links";
 
@@ -98,14 +103,31 @@ const loadOrder = async (container: MedusaContainer, id: string) => {
 type Order = Awaited<ReturnType<typeof loadOrder>>;
 
 const itemRow = (
-  item: { product_title?: string | null; title?: string | null; variant_title?: string | null } | null | undefined,
+  item:
+    | {
+        product_title?: string | null;
+        title?: string | null;
+        variant_title?: string | null;
+        metadata?: Record<string, unknown> | null;
+      }
+    | null
+    | undefined,
   quantity: unknown,
   amount?: string
-) => ({
-  title: item?.product_title || item?.title || "Item",
-  detail: [item?.variant_title, `Quantity: ${Number(quantity)}`].filter(Boolean).join(", "),
-  amount,
-});
+) => {
+  const text = getPersonalisation(item);
+  return {
+    title: item?.product_title || item?.title || "Item",
+    detail: [
+      item?.variant_title,
+      text && `${text.title}: ${[text.name, text.number].filter(Boolean).join(" ")}`,
+      `Quantity: ${Number(quantity)}`,
+    ]
+      .filter(Boolean)
+      .join(", "),
+    amount,
+  };
+};
 
 const orderButton = (order: Order) => ({ label: "View your order", url: orderLink(order) });
 
@@ -460,6 +482,39 @@ const stockAlertRestocked = async (container: MedusaContainer, { id }: { id: str
   };
 };
 
+const cartReminder = async (container: MedusaContainer, { id }: { id: string }) => {
+  const { cart_id, email } = await container
+    .resolve<CartReminderModuleService>(CART_REMINDER_MODULE)
+    .retrieveCartReminder(id);
+  // They may have ordered, come back or changed the address after the reminder was planned
+  if ((await getAbandonedCartEmail(container, cart_id)) !== email) return { id, messages: [] };
+
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "cart",
+    fields: ["items.*", "shipping_address.country_code"],
+    filters: { id: cart_id },
+  });
+  const [cart] = data;
+  const restoreToken = sealToken(container, "restore_cart", cart_id);
+  const stopToken = sealToken(container, "cart_reminder", email);
+  const message = toCustomer("cart-reminder", email, await getSupportEmail(container), {
+    subject: "You left something in your cart",
+    heading: "Your cart is waiting",
+    intro: ["You left these products in your cart. Use the button to continue where you stopped."],
+    items: (cart.items ?? []).flatMap((item) => (item ? [itemRow(item, item.quantity)] : [])),
+    button: {
+      label: "Back to your cart",
+      url: restoreCartLink(restoreToken, cart.shipping_address?.country_code),
+    },
+    outro: ["Prices and stock can change. This is the only reminder for this cart."],
+    footerLink: { label: "Stop reminders about my cart", url: unsubscribeLink(stopToken) },
+  });
+  return {
+    id,
+    messages: [{ ...message, oneClickUnsubscribe: oneClickUnsubscribeLink(stopToken) }],
+  };
+};
+
 const newsletterMessage = async (
   container: MedusaContainer,
   { subject, body }: { subject: string; body: string },
@@ -516,6 +571,7 @@ const SECRET = {
 
 /** Sent and retried by sendWaitingEmails in outbox.ts. */
 const OUTBOX = {
+  "cart.reminder": cartReminder,
   "newsletter.delivery": newsletterDelivery,
   "stock_alert.restocked": stockAlertRestocked,
 };

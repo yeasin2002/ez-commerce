@@ -129,6 +129,9 @@ module.exports = defineConfig({
     contact: {
       resolve: "./src/modules/contact",
     },
+    cart_reminder: {
+      resolve: "./src/modules/cart_reminder",
+    },
     stock_alert: {
       resolve: "./src/modules/stock_alert",
     },

@@ -3,7 +3,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "crypto";
 
 /** What a link is allowed to do. A token of one purpose doesn't work for another. */
-export type LinkPurpose = "newsletter";
+export type LinkPurpose = StopPurpose | "restore_cart";
+/** The kinds of email that people can stop */
+export type StopPurpose = "newsletter" | "cart_reminder";
 
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
