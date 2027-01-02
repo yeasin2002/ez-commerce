@@ -1,6 +1,7 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { getOrderDetailWorkflow } from "@medusajs/medusa/core-flows";
+import { getPersonalisation } from "../../../utils/personalisation";
 import { normalizePhone } from "../../../utils/phone";
 import { OrderLookupSchema } from "./middlewares";
 
@@ -41,7 +42,11 @@ const pick = (row: Row, fields: string[]) =>
 // Medusa returns more than was asked for, so the response is built from the lists above.
 const toPublicOrder = (order: Row) => ({
   ...pick(order, [...ORDER_FIELDS, "fulfillment_status", "payment_status"]),
-  items: ((order.items ?? []) as Row[]).map((item) => pick(item, ITEM_FIELDS)),
+  items: ((order.items ?? []) as Row[]).map((item) => ({
+    ...pick(item, ITEM_FIELDS),
+    // The printed text, without the other metadata
+    personalisation: getPersonalisation(item) ?? null,
+  })),
   shipping_methods: ((order.shipping_methods ?? []) as Row[]).map((method) =>
     pick(method, SHIPPING_METHOD_FIELDS)
   ),
@@ -80,7 +85,7 @@ export async function POST(req: MedusaRequest<OrderLookupSchema>, res: MedusaRes
       order_id: match.id,
       fields: [
         ...ORDER_FIELDS,
-        ...prefix("items", ITEM_FIELDS),
+        ...prefix("items", [...ITEM_FIELDS, "metadata"]),
         ...prefix("shipping_methods", SHIPPING_METHOD_FIELDS),
         ...prefix("fulfillments", FULFILLMENT_FIELDS),
         ...prefix("fulfillments.labels", LABEL_FIELDS),

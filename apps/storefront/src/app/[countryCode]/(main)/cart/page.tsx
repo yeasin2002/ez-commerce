@@ -16,6 +16,7 @@ import {
   Truck,
   Loader2,
 } from "lucide-react";
+import { PersonalisationLine } from "@/components/shared/personalisation-line";
 import { Button } from "@/components/ui/button";
 import { CartLoadError } from "@/feature/home/cart-load-error";
 import {
@@ -149,6 +150,11 @@ export default function CartPage({ params }: PageProps) {
                                 Variant: {variantTitle}
                               </p>
                             )}
+                            <PersonalisationLine
+                              item={item}
+                              currencyCode={currencyCode}
+                              className="text-[11px]"
+                            />
                           </div>
                         </div>
 

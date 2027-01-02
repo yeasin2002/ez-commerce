@@ -82,7 +82,7 @@ export function Checkout({
     startLeavingAccount(async () => {
       try {
         const result = await continueAsGuest();
-        setWarning(result.success ? null : result.error);
+        setWarning(result.success ? (result.warning ?? null) : result.error);
         // Loaded from the account that was just left
         queryClient.removeQueries({ queryKey: WISHLIST_QUERY_KEY });
         goToNextStep();

@@ -6,6 +6,7 @@ import {
   deleteLineItem as serverDeleteLineItem,
   applyPromotions as serverApplyPromotions,
 } from "@lib/data/cart";
+import type { PersonalisationText } from "@lib/util/personalisation";
 import { HttpTypes } from "@medusajs/types";
 import { useParams } from "next/navigation";
 import { useRegions } from "./use-regions";
@@ -47,12 +48,19 @@ export const useAddToCart = () => {
       variantId,
       quantity = 1,
       countryCode,
+      personalisation,
     }: {
       variantId: string;
       quantity?: number;
       countryCode: string;
+      personalisation?: PersonalisationText;
     }) => {
-      await serverAddToCart({ variantId, quantity, countryCode });
+      await serverAddToCart({
+        variantId,
+        quantity,
+        countryCode,
+        personalisation,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });

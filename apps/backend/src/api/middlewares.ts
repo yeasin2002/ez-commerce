@@ -10,6 +10,8 @@ import { authMiddlewares } from "./auth/middlewares";
 import { sslcommerzHookMiddlewares } from "./hooks-sslcommerz/middlewares";
 import { steadfastHookMiddlewares } from "./hooks-steadfast/middlewares";
 import { bestSellerStoreMiddlewares } from "./store/best-sellers/middlewares";
+import { cartStoreMiddlewares } from "./store/carts/middlewares";
+import { cartReminderStoreMiddlewares } from "./store/cart-reminders/middlewares";
 import { contactStoreMiddlewares } from "./store/contact/middlewares";
 import { customerOrderStoreMiddlewares } from "./store/customers/me/orders/middlewares";
 import { customerPasswordStoreMiddlewares } from "./store/customers/me/password/middlewares";
@@ -33,6 +35,8 @@ export default defineMiddlewares({
     ...authMiddlewares,
     ...allowedFieldsStoreMiddlewares,
     ...bestSellerStoreMiddlewares,
+    ...cartStoreMiddlewares,
+    ...cartReminderStoreMiddlewares,
     ...contactStoreMiddlewares,
     ...customerOrderStoreMiddlewares,
     ...customerPasswordStoreMiddlewares,

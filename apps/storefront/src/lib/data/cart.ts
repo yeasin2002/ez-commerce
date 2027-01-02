@@ -10,6 +10,11 @@ import {
 import { getCheckoutStep, getSelectedProvider } from "@/feature/checkout/steps";
 import medusaError from "@lib/util/medusa-error";
 import { isOnlinePayment, PAYMENT_LABELS } from "@lib/util/payment";
+import {
+  formatPersonalisation,
+  getPersonalisation,
+  type PersonalisationText,
+} from "@lib/util/personalisation";
 import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { FetchError } from "@medusajs/js-sdk";
 import { HttpTypes } from "@medusajs/types";
@@ -166,14 +171,30 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
     .catch(medusaError);
 }
 
+/** Adds text to print through our own route, which checks it and adds its price. */
+const addPersonalisedItem = (
+  cartId: string,
+  variantId: string,
+  quantity: number,
+  { name, number }: PersonalisationText,
+  headers: Record<string, string>,
+) =>
+  sdk.client.fetch(`/store/carts/${cartId}/personalised-items`, {
+    method: "POST",
+    body: { variant_id: variantId, quantity, name, number },
+    headers,
+  });
+
 export async function addToCart({
   variantId,
   quantity,
   countryCode,
+  personalisation,
 }: {
   variantId: string;
   quantity: number;
   countryCode: string;
+  personalisation?: PersonalisationText;
 }) {
   if (!variantId) {
     throw new Error("Missing variant ID when adding to cart");
@@ -189,16 +210,25 @@ export async function addToCart({
     ...(await getAuthHeaders()),
   };
 
-  await sdk.store.cart
-    .createLineItem(
-      cart.id,
-      {
-        variant_id: variantId,
+  const adding: Promise<unknown> = personalisation
+    ? addPersonalisedItem(
+        cart.id,
+        variantId,
         quantity,
-      },
-      {},
-      headers,
-    )
+        personalisation,
+        headers,
+      )
+    : sdk.store.cart.createLineItem(
+        cart.id,
+        {
+          variant_id: variantId,
+          quantity,
+        },
+        {},
+        headers,
+      );
+
+  await adding
     .then(async () => {
       const cartCacheTag = await getCacheTag("carts");
       updateTag(cartCacheTag);
@@ -424,6 +454,7 @@ export async function saveCheckoutAddress(
 // Drops an expired session. The items move to a new cart, because an order from
 // the old one would belong to the account and stay hidden from the guest.
 export async function continueAsGuest(): Promise<CheckoutResult> {
+  const notMoved: string[] = [];
   try {
     const cart = await retrieveCart();
     if (!cart) return { success: false, error: CART_MISSING };
@@ -431,11 +462,32 @@ export async function continueAsGuest(): Promise<CheckoutResult> {
     const { cart: guestCart } = await sdk.store.cart.create({
       region_id: cart.region_id,
       locale: (await getLocale()) || undefined,
-      items: (cart.items ?? []).flatMap(({ variant_id, quantity }) =>
-        variant_id ? [{ variant_id, quantity }] : [],
+      items: (cart.items ?? []).flatMap((item) =>
+        item.variant_id && !getPersonalisation(item)
+          ? [{ variant_id: item.variant_id, quantity: item.quantity }]
+          : [],
       ),
       promo_codes: cart.promotions.flatMap(({ code }) => code ?? []),
     });
+    for (const item of cart.items ?? []) {
+      const personalisation = getPersonalisation(item);
+      if (!item.variant_id || !personalisation) continue;
+      try {
+        await addPersonalisedItem(
+          guestCart.id,
+          item.variant_id,
+          item.quantity,
+          personalisation,
+          {},
+        );
+      } catch (error) {
+        // An outage must not cost the customer their item. The old cart is still there.
+        if (!(error instanceof FetchError) || (error.status ?? 500) >= 500) {
+          throw error;
+        }
+        notMoved.push(getItemName(item));
+      }
+    }
     await setCartId(guestCart.id);
   } catch (error) {
     return failure(error);
@@ -443,7 +495,12 @@ export async function continueAsGuest(): Promise<CheckoutResult> {
 
   await removeAuthToken();
   updateTag(await getCacheTag("carts"));
-  return { success: true };
+  return {
+    success: true,
+    warning: notMoved.length
+      ? `We couldn't keep these items, because they can't be ordered like this anymore: ${notMoved.join(", ")}.`
+      : undefined,
+  };
 }
 
 // The variants of these items that are still for sale, with their stock.
@@ -469,7 +526,17 @@ async function listItemVariants(items: { product_id?: string | null }[]) {
 const getItemName = (item: {
   product_title?: string | null;
   variant_title?: string | null;
-}) => [item.product_title, item.variant_title].filter(Boolean).join(" - ");
+  metadata?: Record<string, unknown> | null;
+}) => {
+  const personalisation = getPersonalisation(item);
+  return [
+    item.product_title,
+    item.variant_title,
+    personalisation && `"${formatPersonalisation(personalisation)}"`,
+  ]
+    .filter(Boolean)
+    .join(" - ");
+};
 
 // Names the items that no longer have enough stock.
 async function describeStockProblem(cart: HttpTypes.StoreCart) {
@@ -477,16 +544,21 @@ async function describeStockProblem(cart: HttpTypes.StoreCart) {
   const variants = await listItemVariants(items);
 
   const problems = items.flatMap((item) => {
+    // The same product with two printed texts is two lines, but one stock
+    const lines = items.filter(({ variant_id }) => variant_id === item.variant_id);
+    if (lines[0] !== item) return [];
+    const wanted = lines.reduce((sum, { quantity }) => sum + quantity, 0);
+
     const variant = variants.find(({ id }) => id === item.variant_id);
     const available = variant?.inventory_quantity ?? 0;
     if (
       !variant?.manage_inventory ||
       variant.allow_backorder ||
-      available >= item.quantity
+      available >= wanted
     ) {
       return [];
     }
-    const name = getItemName(item);
+    const name = getItemName({ ...item, metadata: null });
     return available > 0
       ? `only ${available} left of ${name}`
       : `${name} is sold out`;
@@ -546,10 +618,19 @@ export async function buyAgain(
         continue;
       }
       try {
-        await addToCart({ variantId: variant.id, quantity, countryCode });
+        await addToCart({
+          variantId: variant.id,
+          quantity,
+          countryCode,
+          personalisation: getPersonalisation(item),
+        });
       } catch (error) {
         console.error("[Buy again]", error);
-        notes.push(`We couldn't add ${name}.`);
+        notes.push(
+          getPersonalisation(item)
+            ? `We couldn't add ${name}. We may no longer offer this printing.`
+            : `We couldn't add ${name}.`,
+        );
         continue;
       }
       added += 1;

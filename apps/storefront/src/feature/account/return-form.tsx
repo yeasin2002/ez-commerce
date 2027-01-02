@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonalisationLine } from "@/components/shared/personalisation-line";
 import { CommonInput } from "@/components/shared";
 import {
   AlertDialogCancel,
@@ -104,6 +105,12 @@ export function ReturnForm({
                 <span className="text-muted-foreground">
                   {item?.variant_title}
                 </span>
+                {item && (
+                  <PersonalisationLine
+                    item={item}
+                    currencyCode={order.currency_code}
+                  />
+                )}
               </label>
               <NativeSelect
                 id={`return-${id}`}

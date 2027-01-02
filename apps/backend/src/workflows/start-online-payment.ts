@@ -14,6 +14,7 @@ import { formatAmount } from "../modules/sslcommerz/client";
 import { createTransactionId } from "../modules/sslcommerz/transaction-id";
 import { normalizePhone } from "../utils/phone";
 import { confirmOnlinePaymentWorkflow } from "./confirm-online-payment";
+import { checkPersonalisedLines } from "./steps/personalised-lines";
 
 export const SSLCOMMERZ_PROVIDER = "pp_sslcommerz_sslcommerz";
 
@@ -123,6 +124,7 @@ const openPaymentPageStep = createStep(
         "Your checkout details changed. Please reload the page and review them again."
       );
     }
+    await checkPersonalisedLines(container, cart_id);
 
     const service = container.resolve<OnlinePaymentModuleService>(ONLINE_PAYMENT_MODULE);
     const tran_id = createTransactionId(session.id);

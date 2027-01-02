@@ -1,3 +1,4 @@
+import { PersonalisationLine } from "@/components/shared/personalisation-line";
 import { convertToLocale } from "@lib/util/money";
 import Image from "next/image";
 
@@ -9,6 +10,7 @@ interface LineItem {
   thumbnail?: string | null;
   quantity: number;
   unit_price: number;
+  metadata?: Record<string, unknown> | null;
 }
 
 export function LineItems({
@@ -46,6 +48,7 @@ export function LineItems({
                 {item.variant_title}
               </p>
             )}
+            <PersonalisationLine item={item} currencyCode={currencyCode} />
           </div>
 
           <div className="text-right shrink-0">

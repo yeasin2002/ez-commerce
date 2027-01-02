@@ -5,6 +5,11 @@ import { Button } from "@/components/ui/button";
 import { useAddToCart, useCart } from "@lib/hooks/api/use-cart";
 import { PRODUCT_KEYS, useLiveProduct } from "@lib/hooks/api/use-products";
 import { getProductPrice } from "@lib/util/get-product-price";
+import {
+  checkPersonalisationText,
+  getPersonalisationOffer,
+  type PersonalisationText,
+} from "@lib/util/personalisation";
 import { findVariant, getDefaultOptions } from "@lib/util/product";
 import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { HttpTypes } from "@medusajs/types";
@@ -12,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Minus, Plus } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { PersonalisationFields } from "./personalisation-fields";
 import { ShareButton } from "./share-button";
 import ShippingAndDeliveryCard from "./shipping-and-delivery.card";
 import { SizeGuide } from "./size-guide";
@@ -39,6 +45,10 @@ export function SingleProductInfo({
   const [isOpeningCheckout, startOpeningCheckout] = useTransition();
   // Set right away, so a fast second click can't add the item twice
   const isAdding = useRef(false);
+  const [printedText, setPrintedText] = useState<PersonalisationText | null>(
+    null,
+  );
+
   const addToCartMutation = useAddToCart();
   const isBusy = addToCartMutation.isPending || isOpeningCheckout;
   const queryClient = useQueryClient();
@@ -61,6 +71,10 @@ export function SingleProductInfo({
     product,
     variantId: selectedVariant?.id,
   });
+
+  const currencyCode =
+    selectedVariant?.calculated_price?.currency_code ?? "";
+  const offer = getPersonalisationOffer(product, currencyCode);
 
   const activePrice = variantPrice || cheapestPrice;
   const currentPriceFormatted = activePrice?.calculated_price;
@@ -88,6 +102,21 @@ export function SingleProductInfo({
       return;
     }
 
+    if (printedText && !offer) {
+      setPrintedText(null);
+      setErrorMessage(
+        "This product can't be personalised at the moment. You can still add it without.",
+      );
+      return;
+    }
+    const personalisation = (offer && printedText) || undefined;
+    const textProblem =
+      personalisation && checkPersonalisationText(offer!, personalisation);
+    if (textProblem) {
+      setErrorMessage(textProblem);
+      return;
+    }
+
     setErrorMessage(null);
     isAdding.current = true;
     addToCartMutation.mutate(
@@ -95,6 +124,7 @@ export function SingleProductInfo({
         variantId: selectedVariant.id,
         quantity: quantityToAdd,
         countryCode,
+        personalisation,
       },
       {
         onSuccess: onAdded,
@@ -114,6 +144,7 @@ export function SingleProductInfo({
   const handleAddToCart = () =>
     addToCart(() => {
       setQuantity(1);
+      setPrintedText(null);
       setAddedToast(true);
       setTimeout(() => setAddedToast(false), 2500);
     });
@@ -189,6 +220,18 @@ export function SingleProductInfo({
       })}
 
       <SizeGuide productId={product.id} />
+
+      {offer && (
+        <PersonalisationFields
+          offer={offer}
+          currencyCode={currencyCode}
+          text={printedText}
+          onChange={(text) => {
+            setErrorMessage(null);
+            setPrintedText(text);
+          }}
+        />
+      )}
 
       {/* Stock Status */}
       <p

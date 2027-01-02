@@ -4,6 +4,7 @@ import { sdk } from "@lib/config";
 import medusaError from "@lib/util/medusa-error";
 import { FetchError } from "@medusajs/js-sdk";
 import { getAuthHeaders } from "./cookies";
+import type { Personalisation } from "@lib/util/personalisation";
 import { HttpTypes } from "@medusajs/types";
 import { refresh } from "next/cache";
 
@@ -34,7 +35,7 @@ export type PublicOrder = Pick<
   discount_subtotal: number;
   canceled_at?: string | null;
   items:
-    | Pick<
+    | (Pick<
         HttpTypes.StoreOrderLineItem,
         | "id"
         | "title"
@@ -43,7 +44,7 @@ export type PublicOrder = Pick<
         | "thumbnail"
         | "quantity"
         | "unit_price"
-      >[]
+      > & { personalisation?: Personalisation | null })[]
     | null;
   shipping_methods?: { id: string; name: string }[] | null;
   fulfillments?: (Pick<

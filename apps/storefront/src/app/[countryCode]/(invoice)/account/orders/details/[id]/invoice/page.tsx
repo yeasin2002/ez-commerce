@@ -1,3 +1,4 @@
+import { PersonalisationLine } from "@/components/shared/personalisation-line";
 import { Button } from "@/components/ui/button";
 import { BRANDING } from "@/config";
 import {
@@ -117,6 +118,11 @@ export default async function InvoicePage({ params }: PageProps) {
               <td className="py-3 pr-3 wrap-break-word">
                 <p className="font-bold">{item.product_title ?? item.title}</p>
                 {item.variant_title && <p>{item.variant_title}</p>}
+                <PersonalisationLine
+                  item={item}
+                  currencyCode={order.currency_code}
+                  className="text-xs text-black"
+                />
               </td>
               <td className="px-3 py-3 text-right">{item.quantity}</td>
               <td className="whitespace-nowrap px-3 py-3 text-right">

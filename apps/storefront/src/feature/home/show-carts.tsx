@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonalisationLine } from "@/components/shared/personalisation-line";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -149,6 +150,11 @@ export const ShowCarts = () => {
                               <span>Variant: {variantTitle}</span>
                             </div>
                           )}
+                          <PersonalisationLine
+                            item={item}
+                            currencyCode={currencyCode}
+                            className="text-[11px]"
+                          />
                         </div>
 
                         {/* Quantity and Price Row */}

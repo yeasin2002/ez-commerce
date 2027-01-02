@@ -1,3 +1,4 @@
+import { PersonalisationLine } from "@/components/shared/personalisation-line";
 import type { PublicOrder } from "@/lib/data/orders";
 import { convertToLocale } from "@/lib/util/money";
 import { IconShoppingBag } from "@tabler/icons-react";
@@ -48,6 +49,10 @@ export function OrderItems({ order }: SectionProps) {
                   {item.variant_title}
                 </p>
               )}
+              <PersonalisationLine
+                item={item}
+                currencyCode={order.currency_code}
+              />
             </div>
 
             <div className="text-right shrink-0">

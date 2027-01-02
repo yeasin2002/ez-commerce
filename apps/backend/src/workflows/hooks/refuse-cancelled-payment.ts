@@ -1,6 +1,7 @@
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { completeCartWorkflow } from "@medusajs/medusa/core-flows";
 import { SSLCOMMERZ_PROVIDER } from "../start-online-payment";
+import { checkPersonalisedLines } from "../steps/personalised-lines";
 
 /**
  * When an order fails after a held payment was authorized, Medusa cancels that payment, which sends
@@ -8,8 +9,14 @@ import { SSLCOMMERZ_PROVIDER } from "../start-online-payment";
  * order on the cancelled payment.
  */
 completeCartWorkflow.hooks.validate(async ({ cart }, { container }) => {
-  const sessionIds = (cart.payment_collection?.payment_sessions ?? [])
-    .filter((session) => session?.provider_id === SSLCOMMERZ_PROVIDER && session.authorized_at)
+  const onlineSessions = (cart.payment_collection?.payment_sessions ?? []).filter(
+    (session) => session?.provider_id === SSLCOMMERZ_PROVIDER
+  );
+  // An online customer may have paid already. That cart was checked before the payment.
+  if (!cart.completed_at && !onlineSessions.length) await checkPersonalisedLines(container, cart.id);
+
+  const sessionIds = onlineSessions
+    .filter((session) => session?.authorized_at)
     .map((session) => session!.id);
   if (!sessionIds.length) return;
 

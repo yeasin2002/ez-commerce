@@ -20,6 +20,10 @@ import {
   type ReturnReason,
 } from "@/lib/data/orders";
 import { convertToLocale } from "@/lib/util/money";
+import {
+  formatPersonalisation,
+  getPersonalisation,
+} from "@/lib/util/personalisation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { FormMessage } from "./form-message";
@@ -159,12 +163,19 @@ function Returns({
   if (!returns.length) return null;
 
   const names = new Map(
-    (order.items ?? []).map((item) => [
-      item.id,
-      [item.product_title ?? item.title, item.variant_title]
-        .filter(Boolean)
-        .join(", "),
-    ]),
+    (order.items ?? []).map((item) => {
+      const printed = getPersonalisation(item);
+      return [
+        item.id,
+        [
+          item.product_title ?? item.title,
+          item.variant_title,
+          printed && formatPersonalisation(printed),
+        ]
+          .filter(Boolean)
+          .join(", "),
+      ];
+    }),
   );
 
   return (
