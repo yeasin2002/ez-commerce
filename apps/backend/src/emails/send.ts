@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { setTimeout } from "timers/promises";
+import { UNCONFIRMED } from "../modules/smtp/service";
 import { sendEmailsWorkflow } from "../workflows/send-emails";
 import { buildEmails, EventData, RETRYABLE_EVENTS } from "./build";
 
@@ -9,14 +10,14 @@ export const isEmailEnabled = () => !!process.env.SMTP_HOST;
 /**
  * Sends the emails of an event. An email that was already sent is skipped, so an event may
  * arrive twice. Medusa records every email as a notification with its status. The result is
- * "skipped" when there is nobody to email.
+ * "skipped" when there is nobody to email, and "unconfirmed" when the email may have left.
  */
 export const sendEventEmails = async (
   container: MedusaContainer,
   event: string,
   data: EventData,
   retryDelays: number[] = []
-): Promise<"sent" | "failed" | "skipped"> => {
+): Promise<"sent" | "failed" | "skipped" | "unconfirmed"> => {
   // Staff can switch the customer's email off when they ship an order
   if (data.no_notification) return "skipped";
 
@@ -55,7 +56,7 @@ export const sendEventEmails = async (
           container
             .resolve(ContainerRegistrationKeys.LOGGER)
             .error(`Sending the ${event} email failed: ${errors[0].error?.message}`);
-          return "failed";
+          return errors[0].error?.message?.includes(UNCONFIRMED) ? "unconfirmed" : "failed";
         }
         await setTimeout(delay);
       }

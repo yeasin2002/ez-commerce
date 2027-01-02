@@ -19,7 +19,8 @@ type Waiting = {
 /**
  * Sends the waiting emails of a table. Each row is sent at most once, also with several servers:
  * only one of them can change a row from pending to sending. A failed email gets three tries.
- * When a server stops while sending, nobody knows whether the email left, so it isn't sent again.
+ * When a server stops while sending, or the mail server doesn't confirm the email, nobody knows
+ * whether it left, so it isn't sent again.
  */
 export const sendWaitingEmails = async (
   container: MedusaContainer,
@@ -60,10 +61,11 @@ export const sendWaitingEmails = async (
     } catch (error) {
       logger.error(`Sending the ${event} email failed: ${(error as Error).message}`);
     }
+    const isRetried = result === "failed" && Number(claimed.attempts) < MAX_ATTEMPTS;
     await db(table)
       .where({ id, status: "sending" })
       .update({
-        status: result === "failed" && Number(claimed.attempts) < MAX_ATTEMPTS ? "pending" : result,
+        status: isRetried ? "pending" : result === "unconfirmed" ? "failed" : result,
         updated_at: new Date(),
       });
   }

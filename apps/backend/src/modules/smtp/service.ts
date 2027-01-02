@@ -14,6 +14,9 @@ export type SmtpOptions = {
   from?: string;
 };
 
+/** In the error when the mail server went silent, so nobody knows whether it took the email. */
+export const UNCONFIRMED = "The mail server didn't confirm the email";
+
 class SmtpNotificationProviderService extends AbstractNotificationProviderService {
   static identifier = "smtp";
 
@@ -55,7 +58,7 @@ class SmtpNotificationProviderService extends AbstractNotificationProviderServic
   }: ProviderSendNotificationDTO): Promise<ProviderSendNotificationResultsDTO> {
     const replyTo = provider_data?.reply_to as string | undefined;
     const unsubscribeUrl = provider_data?.one_click_unsubscribe as string | undefined;
-    const { messageId } = await this.transport_.sendMail({
+    const message = {
       // As objects, so a comma in an address can't add more recipients
       to: { name: "", address: to },
       replyTo: replyTo ? { name: "", address: replyTo } : undefined,
@@ -70,8 +73,15 @@ class SmtpNotificationProviderService extends AbstractNotificationProviderServic
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         }),
       },
-    });
-    return { id: messageId };
+    };
+    try {
+      const { messageId } = await this.transport_.sendMail(message);
+      return { id: messageId };
+    } catch (error) {
+      // Nodemailer's text for a silent server. A failed connection has another text.
+      if ((error as Error).message !== "Timeout") throw error;
+      throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, UNCONFIRMED);
+    }
   }
 }
 

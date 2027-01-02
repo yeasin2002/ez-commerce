@@ -41,6 +41,8 @@ export class FakeSmtp {
   emails: ReceivedEmail[] = [];
   /** Recipients the server turns away, and how often it did */
   rejected = new Map<string, number>();
+  /** Takes emails, but never confirms them */
+  isSilent = false;
   private server: Server;
 
   start(port: number) {
@@ -61,7 +63,7 @@ export class FakeSmtp {
             if (line === ".") {
               this.emails.push(parse(to, data));
               [to, data] = [[], null];
-              reply("250 Saved");
+              if (!this.isSilent) reply("250 Saved");
             } else {
               data += `${line.replace(/^\./, "")}\r\n`;
             }

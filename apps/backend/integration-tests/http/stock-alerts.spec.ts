@@ -81,6 +81,7 @@ medusaIntegrationTestRunner({
     beforeEach(() => {
       smtp.emails = [];
       smtp.rejected.clear();
+      smtp.isSilent = false;
     });
     afterAll(() => smtp.stop());
 
@@ -153,8 +154,22 @@ medusaIntegrationTestRunner({
       expect(smtp.to(SHOPPER)).toHaveLength(1);
     });
 
+    it("doesn't send again when the mail server took the email but never confirmed it", async () => {
+      const email = "silent@example.com";
+      expect((await ask({ email })).status).toBe(200);
+      await setStock(soldOut.id, 3);
+      smtp.isSilent = true;
+      await sendStockAlerts(getContainer());
+      expect(smtp.to(email)).toHaveLength(1);
+
+      smtp.isSilent = false;
+      await skipTheWait();
+      await sendStockAlerts(getContainer());
+      expect(smtp.to(email)).toHaveLength(1);
+    });
+
     it("doesn't send again when the server stopped in the middle of sending", async () => {
-      await ask({});
+      expect((await ask({ email: "stopped@example.com" })).status).toBe(200);
       await setStock(soldOut.id, 3);
       await dbConnection.raw(`update stock_alert set status = 'sending'`);
       await skipTheWait();
