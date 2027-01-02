@@ -54,6 +54,7 @@ class SmtpNotificationProviderService extends AbstractNotificationProviderServic
     provider_data,
   }: ProviderSendNotificationDTO): Promise<ProviderSendNotificationResultsDTO> {
     const replyTo = provider_data?.reply_to as string | undefined;
+    const unsubscribeUrl = provider_data?.one_click_unsubscribe as string | undefined;
     const { messageId } = await this.transport_.sendMail({
       // As objects, so a comma in an address can't add more recipients
       to: { name: "", address: to },
@@ -62,7 +63,13 @@ class SmtpNotificationProviderService extends AbstractNotificationProviderServic
       text: content?.text,
       html: content?.html,
       // Asks mail servers not to send out-of-office replies
-      headers: { "Auto-Submitted": "auto-generated" },
+      headers: {
+        "Auto-Submitted": "auto-generated",
+        ...(unsubscribeUrl && {
+          "List-Unsubscribe": `<${unsubscribeUrl}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }),
+      },
     });
     return { id: messageId };
   }

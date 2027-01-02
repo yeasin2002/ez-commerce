@@ -16,6 +16,8 @@ export type EmailBody = {
   details?: { label: string; lines: string[]; link?: string }[];
   outro?: string[];
   supportEmail?: string;
+  /** Small, at the very end */
+  footerLink?: { label: string; url: string };
 };
 
 const ENTITIES: Record<string, string> = {
@@ -37,7 +39,7 @@ const table = (rows: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;">${rows}</table>`;
 
 const renderHtml = (email: EmailBody) => {
-  const { items = [], totals = [], details = [], outro = [], button, code, supportEmail } = email;
+  const { items = [], totals = [], details = [], outro = [], button, code, supportEmail, footerLink } = email;
   const sections = [
     `<h1 style="margin:0 0 16px;font-size:26px;line-height:32px;color:#000000;">${escape(email.heading)}</h1>`,
     ...email.intro.map(paragraph),
@@ -93,6 +95,11 @@ ${
     ? `<tr><td style="padding:16px 24px 24px;border-top:1px solid #e5e5e5;font-size:13px;line-height:20px;color:#555555;">Questions? Write to ${escape(supportEmail)}.</td></tr>`
     : ""
 }
+${
+  footerLink
+    ? `<tr><td style="padding:16px 24px 24px;border-top:1px solid #e5e5e5;font-size:13px;line-height:20px;"><a href="${escape(footerLink.url)}" style="color:#555555;">${escape(footerLink.label)}</a></td></tr>`
+    : ""
+}
 </table>
 </td></tr></table>
 </body>
@@ -100,7 +107,7 @@ ${
 };
 
 const renderText = (email: EmailBody) => {
-  const { items = [], totals = [], details = [], outro = [], button, code, supportEmail } = email;
+  const { items = [], totals = [], details = [], outro = [], button, code, supportEmail, footerLink } = email;
   return [
     email.heading,
     ...email.intro,
@@ -113,6 +120,7 @@ const renderText = (email: EmailBody) => {
     ...details.map(({ label, lines, link }) => [`${label}:`, ...lines, link].filter(Boolean).join("\n")),
     ...outro,
     supportEmail && `Questions? Write to ${supportEmail}.`,
+    footerLink && `${footerLink.label}: ${footerLink.url}`,
     BRAND,
   ]
     .filter(Boolean)

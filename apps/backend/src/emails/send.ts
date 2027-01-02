@@ -21,7 +21,7 @@ export const sendEventEmails = async (
   if (data.no_notification) return "skipped";
 
   const { id, messages } = await buildEmails(container, event, data);
-  const input = messages.flatMap(({ template, to, replyTo, content }) =>
+  const input = messages.flatMap(({ template, to, replyTo, oneClickUnsubscribe, content }) =>
     to
       ? [
           {
@@ -31,7 +31,10 @@ export const sendEventEmails = async (
             // Not saved, unlike `data`: it can hold a reset link or a code
             content,
             data: RETRYABLE_EVENTS.includes(event) ? data : {},
-            provider_data: replyTo ? { reply_to: replyTo } : undefined,
+            provider_data:
+              replyTo || oneClickUnsubscribe
+                ? { reply_to: replyTo, one_click_unsubscribe: oneClickUnsubscribe }
+                : undefined,
             trigger_type: event,
             resource_id: id,
             idempotency_key: `${event}:${id}:${template}`,

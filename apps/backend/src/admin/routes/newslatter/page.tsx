@@ -3,6 +3,7 @@ import { ChatBubbleLeftRight, Trash, MagnifyingGlass, Spinner } from "@medusajs/
 import { Container, Heading, Table, Input, Button, Text, Select } from "@medusajs/ui";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Newsletters } from "../../components/newsletters";
 import { fetchAdmin } from "../../lib/client";
 
 type Subscriber = {
@@ -19,7 +20,7 @@ type SubscribersResponse = {
   offset: number;
 };
 
-const AdminNewsletterPage = () => {
+const Subscribers = () => {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState<"desc" | "asc">("desc");
@@ -60,7 +61,7 @@ const AdminNewsletterPage = () => {
     <Container className="divide-y p-0">
       <div className="flex items-center justify-between px-6 py-4">
         <div>
-          <Heading level="h1">Newsletter Subscribers</Heading>
+          <Heading level="h2">Newsletter Subscribers</Heading>
           <Text size="small" className="text-ui-fg-subtle">
             Manage your subscribed users and email newsletter list
           </Text>
@@ -167,6 +168,13 @@ const AdminNewsletterPage = () => {
     </Container>
   );
 };
+
+const AdminNewsletterPage = () => (
+  <div className="flex flex-col gap-3">
+    <Newsletters />
+    <Subscribers />
+  </div>
+);
 
 export const config = defineRouteConfig({
   label: "News Letter",

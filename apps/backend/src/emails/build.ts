@@ -3,10 +3,19 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { createHash } from "crypto";
 import { STORE_CONTENT_MODULE } from "../modules/store_content";
 import type StoreContentModuleService from "../modules/store_content/service";
+import { NEWSLETTER_MODULE } from "../modules/newsletter";
+import type NewsletterModuleService from "../modules/newsletter/service";
 import { STOCK_ALERT_MODULE } from "../modules/stock_alert";
 import type StockAlertModuleService from "../modules/stock_alert/service";
 import { EmailBody, renderEmail } from "./layout";
-import { orderLink, passwordResetLink, productLink } from "./links";
+import { sealToken } from "./link-token";
+import {
+  oneClickUnsubscribeLink,
+  orderLink,
+  passwordResetLink,
+  productLink,
+  unsubscribeLink,
+} from "./links";
 
 export type EventData = Record<string, unknown>;
 
@@ -15,6 +24,8 @@ type Message = {
   template: string;
   to: string | null | undefined;
   replyTo?: string;
+  /** Lets mail apps show their own unsubscribe button */
+  oneClickUnsubscribe?: string;
   content: NotificationContent;
 };
 
@@ -449,6 +460,44 @@ const stockAlertRestocked = async (container: MedusaContainer, { id }: { id: str
   };
 };
 
+const newsletterMessage = async (
+  container: MedusaContainer,
+  { subject, body }: { subject: string; body: string },
+  to: string
+): Promise<Message> => {
+  const token = sealToken(container, "newsletter", to);
+  return {
+    ...toCustomer("newsletter", to, await getSupportEmail(container), {
+      subject,
+      heading: subject,
+      intro: body.split(/(?:\r?\n){2,}/),
+      footerLink: { label: "Unsubscribe from our newsletter", url: unsubscribeLink(token) },
+    }),
+    oneClickUnsubscribe: oneClickUnsubscribeLink(token),
+  };
+};
+
+const newsletterDelivery = async (container: MedusaContainer, { id }: { id: string }) => {
+  const service = container.resolve<NewsletterModuleService>(NEWSLETTER_MODULE);
+  const { newsletter_id, email } = await service.retrieveNewsletterDelivery(id);
+  // They may have unsubscribed after staff pressed Send
+  const [subscriber] = await service.listSubscribers({ email });
+  if (!subscriber) return { id, messages: [] };
+
+  const newsletter = await service.retrieveNewsletter(newsletter_id);
+  return { id, messages: [await newsletterMessage(container, newsletter, email)] };
+};
+
+type NewsletterTestData = { id: string; newsletter_id: string; email: string };
+
+const newsletterTest = async (container: MedusaContainer, data: NewsletterTestData) => {
+  const { subject, body } = await container
+    .resolve<NewsletterModuleService>(NEWSLETTER_MODULE)
+    .retrieveNewsletter(data.newsletter_id);
+  const newsletter = { subject: `[Test] ${subject}`, body };
+  return { id: data.id, messages: [await newsletterMessage(container, newsletter, data.email)] };
+};
+
 /** Their data holds only ids, so a failed email can be built again later. */
 const RETRYABLE = {
   "order.placed": orderPlaced,
@@ -467,10 +516,14 @@ const SECRET = {
 
 /** Sent and retried by sendWaitingEmails in outbox.ts. */
 const OUTBOX = {
+  "newsletter.delivery": newsletterDelivery,
   "stock_alert.restocked": stockAlertRestocked,
 };
 
-const BUILDERS = { ...RETRYABLE, ...SECRET, ...OUTBOX } as unknown as Record<
+/** Sent while staff wait for the answer, so there is no automatic retry. */
+const TEST = { "newsletter.test": newsletterTest };
+
+const BUILDERS = { ...RETRYABLE, ...SECRET, ...OUTBOX, ...TEST } as unknown as Record<
   string,
   (container: MedusaContainer, data: EventData) => Promise<EventEmails>
 >;

@@ -16,6 +16,16 @@ export const passwordResetLink = (token: string, countryCode: unknown) =>
 export const productLink = (handle: string, countryCode: unknown) =>
   page(countryCode, `/shop/${encodeURIComponent(handle)}`);
 
+/** Opening it only shows a page with a button, because mail scanners open links as well. */
+export const unsubscribeLink = (token: string) =>
+  page(undefined, `/unsubscribe?token=${encodeURIComponent(token)}`);
+
+/** For mail apps with their own unsubscribe button, which call the backend. */
+export const oneClickUnsubscribeLink = (token: string) => {
+  const backend = (process.env.BACKEND_PUBLIC_URL || "http://localhost:9000").replace(/\/+$/, "");
+  return `${backend}/hooks/unsubscribe?token=${encodeURIComponent(token)}`;
+};
+
 type LinkedOrder = {
   id: string;
   customer?: { has_account?: boolean } | null;
