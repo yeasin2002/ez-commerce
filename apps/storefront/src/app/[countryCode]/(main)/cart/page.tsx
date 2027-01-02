@@ -25,6 +25,7 @@ import {
   useCartQuantity,
   useApplyPromotion,
 } from "@lib/hooks/api/use-cart";
+import { Offers } from "@/feature/shop/Offers";
 import { convertToLocale } from "@lib/util/money";
 
 interface PageProps {
@@ -341,6 +342,21 @@ export default function CartPage({ params }: PageProps) {
 
         {/* RIGHT COLUMN: Order Summary Card */}
         <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24 space-y-4">
+          {items.length > 0 && (
+            <Offers
+              countryCode={countryCode}
+              products={items.flatMap((item) =>
+                item.product_id
+                  ? [
+                      {
+                        id: item.product_id,
+                        title: item.product_title ?? item.title,
+                      },
+                    ]
+                  : [],
+              )}
+            />
+          )}
           <div className="bg-canvas border border-hairline-soft rounded-xl p-6">
             {/* Header */}
             <div className="border-b border-hairline-soft pb-4">

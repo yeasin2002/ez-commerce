@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Minus, Plus } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { NotifyMe } from "./notify-me";
 import { PersonalisationFields } from "./personalisation-fields";
 import { ShareButton } from "./share-button";
 import ShippingAndDeliveryCard from "./shipping-and-delivery.card";
@@ -330,6 +331,10 @@ export function SingleProductInfo({
             "Buy Now"
           )}
         </Button>
+
+        {selectedVariant && isSoldOut && (
+          <NotifyMe variantId={selectedVariant.id} />
+        )}
 
         {errorMessage && (
           <p
