@@ -6,6 +6,9 @@ import { useTheme } from "next-themes";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useCategories } from "@lib/hooks/api/use-categories";
+import { getCategoryTree } from "@lib/util/category-tree";
+import { CategoryLinks, CategoryMenu } from "./CategoryMenu";
 import { HeaderSearch } from "./HeaderSearch";
 import { RegionSwitcher } from "./RegionSwitcher";
 import { ShowCarts } from "./show-carts";
@@ -79,13 +82,15 @@ export function Header() {
 
           <nav className="hidden flex-1 items-center justify-center gap-8 lg:flex">
             {NAV.map((n) => (
-              <Link
-                key={n.label}
-                href={`/${countryCode}${n.to === "/" ? "" : n.to}`}
-                className="text-sm font-medium text-ink transition-colors hover:text-mute [&.active]:underline underline-offset-8 decoration-2"
-              >
-                {n.label}
-              </Link>
+              <div key={n.label} className="flex items-center gap-1">
+                <Link
+                  href={`/${countryCode}${n.to === "/" ? "" : n.to}`}
+                  className="text-sm font-medium text-ink transition-colors hover:text-mute [&.active]:underline underline-offset-8 decoration-2"
+                >
+                  {n.label}
+                </Link>
+                {n.to === "/shop" && <CategoryMenu countryCode={countryCode} />}
+              </div>
             ))}
           </nav>
 
@@ -134,6 +139,7 @@ export function Header() {
 }
 
 export const MobileHeaderSheet = () => {
+  const { data: categories = [] } = useCategories();
   const { setTheme, theme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const params = useParams();
@@ -168,7 +174,7 @@ export const MobileHeaderSheet = () => {
         </SheetHeader>
 
         {/* Navigation Items */}
-        <nav className="flex flex-col gap-6 mt-6">
+        <nav className="mt-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
           {NAV.map((n) => (
             <SheetClose key={n.label} asChild>
               <Link
@@ -179,6 +185,18 @@ export const MobileHeaderSheet = () => {
               </Link>
             </SheetClose>
           ))}
+          {categories.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-xs font-medium uppercase tracking-wider text-mute">
+                Categories
+              </h2>
+              <CategoryLinks
+                nodes={getCategoryTree(categories)}
+                countryCode={countryCode}
+                Close={SheetClose}
+              />
+            </div>
+          )}
         </nav>
 
         {/* Footer Area - Bottom of Drawer */}

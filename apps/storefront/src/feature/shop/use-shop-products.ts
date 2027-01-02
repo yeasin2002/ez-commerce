@@ -2,6 +2,7 @@ import { useCategories } from "@lib/hooks/api/use-categories";
 import { useCollectionByHandle } from "@lib/hooks/api/use-collections";
 import { useProducts } from "@lib/hooks/api/use-products";
 import { useRatings } from "@lib/hooks/api/use-reviews";
+import { getCategoryIds } from "@lib/util/category-tree";
 import { mapStoreProductToProduct } from "@lib/util/map-product";
 import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { HttpTypes } from "@medusajs/types";
@@ -28,7 +29,12 @@ const FILTERS = {
 };
 
 /** What a category or collection page fixes. It overrides the URL. */
-export type ShopScope = { categoryId?: string; collectionId?: string };
+export type ShopScope = {
+  categoryId?: string;
+  /** The category and its sub-categories. Goes with `categoryId`. */
+  categoryIds?: string[];
+  collectionId?: string;
+};
 
 const getOption = (
   variant: HttpTypes.StoreProductVariant,
@@ -84,6 +90,12 @@ export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
     (c) => c.handle === filters.category || c.id === filters.category,
   );
 
+  const getFilterIds = () => {
+    if (category) return getCategoryIds(categories.data ?? [], category.id);
+    // An unknown handle is passed on as is, which matches no products
+    return filters.category ? [filters.category] : undefined;
+  };
+
   const isResolving =
     (!!filters.category && categories.isLoading) ||
     (!!filters.collection && collection.isLoading);
@@ -91,9 +103,7 @@ export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
     countryCode,
     {
       q: filters.q.trim(),
-      // An unknown handle is passed on as is, which matches no products
-      categoryId:
-        scope.categoryId ?? category?.id ?? filters.category ?? undefined,
+      categoryIds: scope.categoryIds ?? getFilterIds(),
       collectionId:
         scope.collectionId ??
         collection.data?.id ??

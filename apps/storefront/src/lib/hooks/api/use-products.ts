@@ -12,19 +12,19 @@ export const PRODUCT_KEYS = {
     ["products", "detail", id, queryParams] as const,
 };
 
-/** Every product matching the search term, category and collection. */
+/** Every product matching the search term, one of the categories and the collection. */
 export const useProducts = (
   countryCode: string,
-  filters: { q?: string; categoryId?: string; collectionId?: string } = {},
+  filters: { q?: string; categoryIds?: string[]; collectionId?: string } = {},
   enabled = true,
 ) => {
   const { region, isError: isRegionError } = useRegion(countryCode);
-  const { q, categoryId, collectionId } = filters;
+  const { q, categoryIds, collectionId } = filters;
 
   const query = useQuery({
     queryKey: PRODUCT_KEYS.list({
       q,
-      categoryId,
+      categoryIds,
       collectionId,
       regionId: region?.id,
     }),
@@ -32,7 +32,7 @@ export const useProducts = (
       productsApi.listAll({
         region_id: region!.id,
         ...(q ? { q } : {}),
-        ...(categoryId ? { category_id: [categoryId] } : {}),
+        ...(categoryIds ? { category_id: categoryIds } : {}),
         ...(collectionId ? { collection_id: [collectionId] } : {}),
       }),
     enabled: enabled && !!region,

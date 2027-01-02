@@ -13,7 +13,9 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useRegion } from "@lib/hooks/api/use-regions";
+import { getCategoryTree, type CategoryNode } from "@lib/util/category-tree";
 import { SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useShopProducts, type ShopScope } from "./use-shop-products";
 
 interface ShopSidebarProps {
@@ -89,6 +91,9 @@ function ShopFilters({ countryCode, scope }: ShopSidebarProps) {
     inStock,
   } = filters;
 
+  // Only the sub-categories on a category page
+  const tree = getCategoryTree(categories, scope?.categoryId);
+
   // Keeps the selected rating visible when no loaded product has it
   const ratingChoices =
     rating === null || availableRatings.includes(rating)
@@ -113,31 +118,41 @@ function ShopFilters({ countryCode, scope }: ShopSidebarProps) {
 
   return (
     <div className="flex flex-col gap-8 text-ink">
-      {!scope?.categoryId && categories.length > 0 && (
+      {tree.length > 0 && (
         <section>
           <h2 className={HEADING}>Category</h2>
-          <ul className="space-y-3 text-xs">
-            {categories.map((c) => {
-              const isActive = c.id === category?.id;
-              return (
-                <li key={c.id}>
-                  <button
-                    aria-pressed={isActive}
-                    onClick={() =>
-                      setFilters({ category: isActive ? null : c.handle })
-                    }
-                    className={`hover:text-ink transition-colors text-left w-full font-medium cursor-pointer ${
-                      isActive
-                        ? "text-ink underline underline-offset-4 decoration-2"
-                        : "text-mute"
-                    }`}
+          <CategoryFilter
+            nodes={tree}
+            renderItem={({ id, name, handle }) => {
+              // A category page is fixed to its category, so these are links
+              if (scope?.categoryId) {
+                return (
+                  <Link
+                    href={`/${countryCode}/categories/${handle}`}
+                    className="block font-medium text-mute transition-colors hover:text-ink"
                   >
-                    {c.name}
-                  </button>
-                </li>
+                    {name}
+                  </Link>
+                );
+              }
+              const isActive = id === category?.id;
+              return (
+                <button
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    setFilters({ category: isActive ? null : handle })
+                  }
+                  className={`hover:text-ink transition-colors text-left w-full font-medium cursor-pointer ${
+                    isActive
+                      ? "text-ink underline underline-offset-4 decoration-2"
+                      : "text-mute"
+                  }`}
+                >
+                  {name}
+                </button>
               );
-            })}
-          </ul>
+            }}
+          />
         </section>
       )}
 
@@ -272,5 +287,28 @@ function ChoiceFilter({
         })}
       </div>
     </section>
+  );
+}
+
+interface CategoryFilterProps {
+  nodes: CategoryNode[];
+  renderItem: (category: CategoryNode["category"]) => React.ReactNode;
+}
+
+/** Categories with their sub-categories indented below them. */
+function CategoryFilter({ nodes, renderItem }: CategoryFilterProps) {
+  return (
+    <ul className="space-y-3 text-xs">
+      {nodes.map(({ category, children }) => (
+        <li key={category.id}>
+          {renderItem(category)}
+          {children.length > 0 && (
+            <div className="mt-3 pl-4">
+              <CategoryFilter nodes={children} renderItem={renderItem} />
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

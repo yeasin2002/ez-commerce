@@ -30,17 +30,22 @@ export async function ShopListing({
   description,
   scope,
 }: ShopListingProps) {
-  const { categoryId, collectionId } = scope;
+  const { categoryIds, collectionId } = scope;
   const [region, products] = await Promise.all([
     getRegion(countryCode),
     listAllProducts(countryCode, {
-      ...(categoryId ? { category_id: [categoryId] } : {}),
+      ...(categoryIds ? { category_id: categoryIds } : {}),
       ...(collectionId ? { collection_id: [collectionId] } : {}),
     }),
   ]);
   const queryClient = new QueryClient();
   queryClient.setQueryData(
-    PRODUCT_KEYS.list({ q: "", ...scope, regionId: region?.id }),
+    PRODUCT_KEYS.list({
+      q: "",
+      categoryIds,
+      collectionId,
+      regionId: region?.id,
+    }),
     products,
   );
 
