@@ -8,16 +8,17 @@ export const isEmailEnabled = () => !!process.env.SMTP_HOST;
 
 /**
  * Sends the emails of an event. An email that was already sent is skipped, so an event may
- * arrive twice. Medusa records every email as a notification with its status.
+ * arrive twice. Medusa records every email as a notification with its status. The result is
+ * "skipped" when there is nobody to email.
  */
 export const sendEventEmails = async (
   container: MedusaContainer,
   event: string,
   data: EventData,
   retryDelays: number[] = []
-) => {
+): Promise<"sent" | "failed" | "skipped"> => {
   // Staff can switch the customer's email off when they ship an order
-  if (data.no_notification) return;
+  if (data.no_notification) return "skipped";
 
   const { id, messages } = await buildEmails(container, event, data);
   const input = messages.flatMap(({ template, to, replyTo, content }) =>
@@ -38,23 +39,24 @@ export const sendEventEmails = async (
         ]
       : []
   );
-  if (!input.length) return;
+  if (!input.length) return "skipped";
 
   // One at a time per event, or two deliveries could both send
-  await container.resolve(Modules.LOCKING).execute(
+  return container.resolve(Modules.LOCKING).execute(
     `email:${event}:${id}`,
     async () => {
       for (const delay of [...retryDelays, null]) {
         const { errors } = await sendEmailsWorkflow(container).run({ input, throwOnError: false });
-        if (!errors.length) return;
+        if (!errors.length) return "sent";
         if (delay === null) {
           container
             .resolve(ContainerRegistrationKeys.LOGGER)
             .error(`Sending the ${event} email failed: ${errors[0].error?.message}`);
-          return;
+          return "failed";
         }
         await setTimeout(delay);
       }
+      return "failed";
     },
     { timeout: 120 }
   );

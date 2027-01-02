@@ -3,8 +3,10 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { createHash } from "crypto";
 import { STORE_CONTENT_MODULE } from "../modules/store_content";
 import type StoreContentModuleService from "../modules/store_content/service";
+import { STOCK_ALERT_MODULE } from "../modules/stock_alert";
+import type StockAlertModuleService from "../modules/stock_alert/service";
 import { EmailBody, renderEmail } from "./layout";
-import { orderLink, passwordResetLink } from "./links";
+import { orderLink, passwordResetLink, productLink } from "./links";
 
 export type EventData = Record<string, unknown>;
 
@@ -414,6 +416,39 @@ const verificationRequested = async (container: MedusaContainer, data: Verificat
       : [],
 });
 
+const stockAlertRestocked = async (container: MedusaContainer, { id }: { id: string }) => {
+  const alert = await container
+    .resolve<StockAlertModuleService>(STOCK_ALERT_MODULE)
+    .retrieveStockAlert(id);
+  const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "product_variant",
+    fields: ["title", "product.title", "product.handle"],
+    filters: { id: alert.variant_id },
+  });
+  const [variant] = data;
+  if (!variant?.product) return { id, messages: [] };
+
+  return {
+    id,
+    messages: [
+      toCustomer("back-in-stock", alert.email, await getSupportEmail(container), {
+        subject: `${variant.product.title} is back in stock`,
+        heading: "It's back in stock",
+        intro: ["You asked us to tell you when this option is available again."],
+        items: [{ title: variant.product.title, detail: variant.title ?? "" }],
+        button: {
+          label: "View the product",
+          url: productLink(variant.product.handle!, alert.country_code),
+        },
+        outro: [
+          "We can't hold it for you, so it may sell out again.",
+          "This is the only email you get for this request.",
+        ],
+      }),
+    ],
+  };
+};
+
 /** Their data holds only ids, so a failed email can be built again later. */
 const RETRYABLE = {
   "order.placed": orderPlaced,
@@ -430,7 +465,12 @@ const SECRET = {
   "auth.verification_requested": verificationRequested,
 };
 
-const BUILDERS = { ...RETRYABLE, ...SECRET } as unknown as Record<
+/** Sent and retried by sendWaitingEmails in outbox.ts. */
+const OUTBOX = {
+  "stock_alert.restocked": stockAlertRestocked,
+};
+
+const BUILDERS = { ...RETRYABLE, ...SECRET, ...OUTBOX } as unknown as Record<
   string,
   (container: MedusaContainer, data: EventData) => Promise<EventEmails>
 >;

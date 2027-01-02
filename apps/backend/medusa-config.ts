@@ -129,6 +129,9 @@ module.exports = defineConfig({
     contact: {
       resolve: "./src/modules/contact",
     },
+    stock_alert: {
+      resolve: "./src/modules/stock_alert",
+    },
     store_content: {
       resolve: "./src/modules/store_content",
     },

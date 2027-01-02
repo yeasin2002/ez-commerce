@@ -13,6 +13,9 @@ const page = (countryCode: unknown, path: string) => {
 export const passwordResetLink = (token: string, countryCode: unknown) =>
   page(countryCode, `/forgot-password?token=${encodeURIComponent(token)}`);
 
+export const productLink = (handle: string, countryCode: unknown) =>
+  page(countryCode, `/shop/${encodeURIComponent(handle)}`);
+
 type LinkedOrder = {
   id: string;
   customer?: { has_account?: boolean } | null;
