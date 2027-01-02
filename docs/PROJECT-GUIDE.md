@@ -18,7 +18,8 @@ Main region: Bangladesh (`bd`, BDT). Page addresses start with the country: `/bd
 ## 2. Current state
 
 - Everything in Part 1 of [TODO.md](TODO.md) is built.
-- **Never tested:** the last login and payment fixes, Facebook login, and the full test suite on the final code. They only passed a type check.
+- **Tested on 2 January 2027:** the backend API and unit tests passed on `main`, except `redis.spec.ts` and the module tests, which weren't run.
+- **Never opened in a browser:** filters, sub-category menu, search suggestions, recently viewed, offers, size guides, Buy Now, invoice, Buy again, printing, Notify me, cart reminders, newsletters and their admin pages. The storefront has no unit tests, so its code only passed a type check and lint.
 - **Never tried with the real service:** email (SMTP), Google, Facebook, SSLCommerz, Steadfast and Sentry. Tests use fake servers.
 - **Never run:** the Docker images and the GitHub checks.
 - SMS isn't built. The plan is in [SMS-GUIDE.md](SMS-GUIDE.md).
@@ -56,7 +57,7 @@ Copy each `.env.template` to `.env` first. [setup.md](../setup.md) has the full 
 
 | Folder | What |
 |---|---|
-| `modules/` | Our own modules: `review`, `wishlist`, `contact`, `store_content`, `newsletter`, `online_payment`, `steadfast`. Providers: `sslcommerz`, `smtp`, `facebook_auth` |
+| `modules/` | Our own modules: `review`, `wishlist`, `contact`, `store_content`, `newsletter`, `stock_alert`, `cart_reminder`, `online_payment`, `steadfast`. Providers: `sslcommerz`, `smtp`, `facebook_auth` |
 | `workflows/` | Business logic. Routes should only call these |
 | `api/` | Routes, listed in [API.md](API.md) |
 | `api/**/middlewares.ts` | Validation, limits and login checks, joined in `api/middlewares.ts` |
@@ -105,6 +106,7 @@ For one feature's exact files, see [FEATURES.md](FEATURES.md).
 
 **Payments and orders**
 
+- Printing on a product has its own cart route. Never let Medusa's normal cart routes set that data, or printing becomes free.
 - A payment that must go back to the customer must never create an order. All decisions happen under the cart's lock in `confirm-online-payment.ts`.
 - A refund that is tried again must keep the same refund ID, or money can go out twice.
 - Steadfast booking and customer cancellation use the same order lock.
@@ -146,6 +148,7 @@ For one feature's exact files, see [FEATURES.md](FEATURES.md).
 | Promises such as 30-day returns are sample text | They must be true before the store opens |
 | Steadfast for delivery | Built from unofficial instructions, so try one real parcel |
 | Online payment is off until `pnpm payments:enable` is run | It must be tested with SSLCommerz's test mode first |
+| Brand is the product's **Type** | It's on Medusa's own product form, and the store can filter by it |
 | No phone verification | There is no SMS service yet |
 
 ## 9. Start a new AI session

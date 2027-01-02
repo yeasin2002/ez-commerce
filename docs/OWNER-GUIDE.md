@@ -137,6 +137,44 @@ A background job updates each product's sold count automatically once an hour. Y
 
 ---
 
+## Brands, colours and sub-categories
+
+- **Brand:** add it once under **Settings > Product Types**, then choose it as the **Type** of each product.
+- **Colour:** give the product an option named **Color**.
+- **Sub-category:** open **Products > Categories** and place a category under another one.
+
+Shoppers see a filter only when products use it.
+
+---
+
+## Size guides
+
+Open **Size guides**, write a table, and choose the categories it is for. To use a different one for a single product, open that product and choose it there.
+
+---
+
+## Name and number printing
+
+Open a product, switch on printing, and set its price. Check the printed text on the order page before you pack. Percentage discounts also lower the printing price.
+
+---
+
+## Offers
+
+Make the offer under **Promotions** and choose **Automatic**. The shop then explains it by itself. Offers with a code are never shown.
+
+---
+
+## Newsletters and automatic emails
+
+These need your email account (SMTP).
+
+- **Newsletter:** open **News Letter**, write it, send yourself a test, then send it to everyone. It can't be stopped after you press Send.
+- **Back in stock:** sent by itself when you add stock.
+- **Left cart:** one reminder after 4 hours. A developer can change or switch this off with `CART_REMINDER_HOURS`.
+
+---
+
 ## Before you open the store
 
 - [ ] **Email (SMTP) settings** — Fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`, and `STORE_NOTIFICATION_EMAIL`. Test that order confirmations, password reset links, contact messages, and return alerts arrive.

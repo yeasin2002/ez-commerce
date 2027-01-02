@@ -29,7 +29,17 @@ Every open task has a number. To start one, just say its number, for example "do
 - [x] Wishlist saved to the customer's account
 - [x] Reviews from real buyers, approved by you
 
+- [x] Filters for brand, colour and rating, and sorting by discount (B6, B7)
+- [x] Sub-categories in the menu and filter (B8)
+- [x] Search suggestions while typing (B9)
+- [x] Size guides and recently viewed products (B3, B14)
+- [x] Offers explained on product pages and in the cart (B15)
+- [x] Real best sellers on the homepage (B20)
+- [x] Name and number printing, as an option for any product (B17)
+
 **Checkout and orders**
+- [x] Buy Now button (B5)
+- [x] Invoice page and Buy again (B13)
 - [x] Checkout with or without an account
 - [x] Address form with all districts, and separate delivery prices for inside and outside Dhaka
 - [x] Cash on Delivery
@@ -43,6 +53,9 @@ Every open task has a number. To start one, just say its number, for example "do
 - [x] Google and Facebook login (need your keys)
 - [x] Order emails (need your email account)
 - [x] Contact messages in the admin
+- [x] "Notify me" for sold-out products (B4, needs your email account)
+- [x] Reminders for carts people left (B10, needs your email account)
+- [x] Newsletters from the admin (B11, needs your email account)
 
 **Trust and technical**
 - [x] About, Shipping, Return, Terms and Privacy pages
@@ -59,8 +72,7 @@ Every open task has a number. To start one, just say its number, for example "do
 
 | # | Task | Who | Size |
 |---|---|---|---|
-| A1 | Merge the work into `main` and let GitHub's automatic checks run for the first time | You + developer | S |
-| A2 | Run all tests and a full build on the final code. The newest login, payment and Google/Facebook changes were never tested | Developer | M |
+| A2 | Run all tests and a full build on the final code. Also look at every new page once on a phone and a computer: the newest features were never opened in a browser | Developer | M |
 | A3 | Connect a real email account (SMTP). Until then, customers get no order emails or password reset links | You + developer | S |
 | A4 | Replace the placeholder Gmail address, US phone number and social links in **Store content** | You | S |
 | A5 | Try one SSLCommerz payment and one refund in test mode, then switch online payment on | You + developer | S |
@@ -79,24 +91,10 @@ More detail is in the checklist at the end of [OWNER-GUIDE.md](OWNER-GUIDE.md).
 |---|---|---|---|
 | B1 | SMS for order confirmation and shipping. Plan: [SMS-GUIDE.md](SMS-GUIDE.md) | Your plan asks for email or SMS, and only email exists | M |
 | B2 | Login with phone number | Your plan lists it as an option. Needs B1 | M |
-| B3 | Size guide on product pages | Fewer wrong sizes and returns | S |
-| B4 | "Notify me" for sold-out products | Brings customers back. Medusa has a guide for it | M |
-| B5 | Buy Now button | Listed in your BRD. Only Add to Cart exists | S |
-| B6 | Filters for colour, brand and rating | Listed in your BRD. Needed once you sell more than jerseys | M |
-| B7 | Sort by discount | Listed in your BRD | S |
-| B8 | Sub-category menu and filter | The admin supports categories inside categories, but the shop menu doesn't show them | M |
-| B9 | Live search suggestions that forgive spelling mistakes | Search only runs when submitted | M |
-| B10 | Abandoned cart reminders | Medusa has a guide for it | M |
-| B11 | Send newsletters | Email addresses are collected, but nothing can be sent | M |
 | B12 | Bangla language | The store is English only | L |
-| B13 | Invoice download, and a "buy again" button | Also useful for VAT, see C5 | M |
-| B14 | Recently viewed products | Helps people find a product again | S |
-| B15 | Offers such as "Buy 3, get 1 free", shown clearly in the shop | Medusa can calculate these offers, but the shop doesn't explain them | M |
 | B16 | Loyalty points and referrals | Later, when you have repeat customers | L |
-| B17 | Name and number printing for jerseys | Only for sportswear, so build it as an option | M |
 | B18 | Android app release | The project exists, but still opens a store on your own computer | M |
 | B19 | iPhone app | Not started. Needs a Mac and a paid Apple account | L |
-| B20 | Show real best sellers on the homepage | That section shows a collection you fill by hand | S |
 
 ---
 
@@ -170,10 +168,10 @@ A government survey for 2024-25 found that about 87% of online shoppers use Cash
 
 ## Part 4: The order I suggest
 
-1. **Open safely:** A1 to A11, and C1 to C5
+1. **Open safely:** A2 to A11, and C1 to C5
 2. **First month, because of Cash on Delivery:** B1, D1, D4, D5, D6, D7
-3. **Sell more:** B3, B4, B5, B10, D8, C7 then D9
-4. **Before you add electronics or other products:** E1, E3, E4, B6, B8
+3. **Sell more:** D8, C7 then D9
+4. **Before you add electronics or other products:** E1, E3, E4
 5. **When orders grow:** F1 to F4, D3, D13
 6. **Later:** B12, B16, B18, B19, D14, E10
 

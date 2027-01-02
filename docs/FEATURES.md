@@ -285,3 +285,53 @@ Developer reference for the features built across `apps/backend` (Medusa 2.25.8)
 - **Environment variables:** Uses `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` (placeholder), `NEXT_TELEMETRY_DISABLED=1`, and `TEST_REDIS_URL=redis://localhost:6379` inside the workflow file.
 - **When not set:** N/A (workflow defines its own values).
 - **Tests:** Replicate locally with `pnpm lint`, `pnpm build`, and `pnpm test` (backend unit/module/HTTP tests) as configured in `.github/workflows/ci.yml`.
+
+---
+
+## 17. Shop filters, sorting and categories
+
+- **What it does:** Filters for brand, colour and minimum rating next to the older ones, saved in the address (`brand`, `color`, `rating`). "Biggest discount" sorting (`?sort=discount`). Sub-categories in the menu, the filter and the parent's page; a parent also shows the products below it.
+- **Staff:** Brand is the product's **Type** (Settings > Product Types). Colour is a product option named "Color" or "Colour". A filter without values is hidden.
+- **Where the code is:** `apps/storefront/src/feature/shop/use-shop-products.ts`, `ShopSidebar.tsx`, `ShopContent.tsx`, `feature/home/CategoryMenu.tsx`, `lib/util/category-tree.ts`
+- **Good to know:** The browser loads every matching product and filters there. With many thousands of products this should move to the server.
+- **Tests:** `catalog.spec.ts`
+
+---
+
+## 18. Search suggestions, recently viewed and offers
+
+- **Search suggestions:** `utils/search-titles.ts`, `feature/home/HeaderSearch.tsx`. Spelling mistakes count only when nothing matches exactly. Reads all titles on each request. Tests: `search-suggestions.spec.ts`
+- **Recently viewed:** the last 12 products, saved on the device only. `lib/hooks/use-recently-viewed.ts`, `feature/shop/RecentlyViewed.tsx`
+- **Offers:** explains active automatic promotions on the product page and in the cart. Left out because a short text could be wrong: customer rules, spending budgets, budgets for each customer, "buy X, get a different Y", and rules for certain delivery options. `utils/explain-offer.ts`, `feature/shop/Offers.tsx`. Tests: `offers.spec.ts`
+- **Homepage best sellers:** uses `sold_count`, or the `best-sellers` collection until 4 products have sold. `lib/data/best-sellers.ts`. Tests: `best-sellers.spec.ts`
+
+---
+
+## 19. Size guides, Buy Now, invoice and Buy again
+
+- **Size guides:** staff write them under **Size guides** and link them to categories or one product. Saved in `store_content`. `utils/size-guides.ts`, `feature/shop/size-guide.tsx`. Tests: `size-guides.spec.ts`
+- **Buy Now:** Add to Cart's checks, then checkout. `feature/shop/single-product-Info.tsx`
+- **Invoice:** a page to print or save as PDF, `/account/orders/details/[id]/invoice`. No VAT lines.
+- **Buy again:** `buyAgain` in `lib/data/cart.ts`. Uses today's prices and says what was skipped.
+
+---
+
+## 20. Personalisation (name and number printing)
+
+- **What it does:** Staff switch it on for a product, with a price for each currency and a name length. The buyer's text is shown in the cart, checkout, orders, order emails and admin order page.
+- **Price:** the server calculates it again on every cart change. Percentage promotions also lower the printing price. Medusa's normal cart routes can't add or change it.
+- **Switched off while in a cart:** checkout is refused, unless an online payment has already started.
+- **Where the code is:** `utils/personalisation.ts`, `workflows/steps/personalised-lines.ts`, `workflows/hooks/personalisation.ts`, `feature/shop/personalisation-fields.tsx`
+- **Tests:** `personalisation.spec.ts`
+
+---
+
+## 21. Notify me, cart reminders and newsletters
+
+- **Shared:** `emails/outbox.ts` lets one server claim each email, with three tries. An email that the mail server doesn't confirm isn't sent again, because it may have arrived. `emails/link-token.ts` makes the secret links. All three need `SMTP_HOST`.
+- **Notify me:** one email when a sold-out option is back. `modules/stock_alert`, job `send-stock-alerts`, `feature/shop/notify-me.tsx`. Hidden without SMTP.
+- **Cart reminders:** one for each cart, and at most one a week for each person. `modules/cart_reminder`, job `send-cart-reminders`, page `/restore-cart`. The link adds products to the visitor's own cart.
+- **Newsletters:** written, tested and sent in the admin's News Letter page, about 50 a minute. Job `send-newsletters`, page `/unsubscribe`.
+- **Environment variables:** `CART_REMINDER_HOURS` (default 4, `0` switches reminders off).
+- **Good to know:** changing `JWT_SECRET` breaks links in emails that were already sent.
+- **Tests:** `stock-alerts.spec.ts`, `cart-reminders.spec.ts`, `send-newsletter.spec.ts`

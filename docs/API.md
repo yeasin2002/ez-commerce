@@ -16,6 +16,14 @@ The code of each route is in `apps/backend/src/api`, in a folder with the same p
 | GET | `/store/email-status` | Whether the store can send email |
 | POST | `/store/contact` | Saves a contact message |
 | POST | `/store/newsletter` | Saves a newsletter email |
+| POST | `/store/unsubscribe` | Stops newsletters or cart reminders, with the token from an email |
+| POST | `/store/stock-alerts` | Asks for one email when a sold-out option is back |
+| POST | `/store/cart-reminders/restore` | Gives the products of a reminder link, to add to the visitor's own cart |
+| GET | `/store/search-suggestions` | Up to 6 products while typing, also with small spelling mistakes |
+| GET | `/store/offers` | Texts of active automatic promotions for products. Never codes |
+| GET | `/store/best-sellers` | Product IDs by number sold |
+| GET | `/store/size-guides` | The size guide of a product |
+| POST | `/store/carts/:id/personalised-items` | Adds a product with a printed name or number. The server sets the price |
 | POST | `/store/order-lookup` | Finds an order by number and email or phone, without private details |
 | GET, POST | `/store/reviews` | Lists approved reviews, or adds one |
 | GET | `/store/reviews/me` | The customer's own review, and whether they can write one |
@@ -47,6 +55,9 @@ Medusa's own `POST /store/returns` is blocked on purpose. Use the route above.
 | POST | `/admin/contact-messages/:id` | Marks a message as resolved or new |
 | GET | `/admin/newsletter` | Lists newsletter emails |
 | DELETE | `/admin/newsletter/:id` | Removes one |
+| GET, POST | `/admin/newsletters` | Lists newsletters, or writes one |
+| * | `/admin/newsletters/:id`, `/:id/test`, `/:id/send` | One newsletter: change it, send a test, send it to everyone |
+| GET, POST | `/admin/size-guides` | Lists or saves the size guides |
 | GET | `/admin/reviews` | Lists reviews |
 | POST, DELETE | `/admin/reviews/:id` | Approves, rejects or deletes a review |
 | GET | `/admin/store-content` | All store content |
