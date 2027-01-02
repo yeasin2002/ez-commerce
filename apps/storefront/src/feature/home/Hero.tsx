@@ -26,8 +26,8 @@ export function Hero({
       <div className="container-page relative flex min-h-[70vh] md:min-h-[85vh] flex-col justify-end pb-16 md:pb-24">
         <div className="max-w-2xl">
           {content.eyebrow && (
-            <p className="mb-4 inline-flex items-center gap-2 rounded-pill bg-canvas/10 backdrop-blur px-4 py-1.5 text-xs uppercase tracking-[0.25em] ring-1 ring-canvas/30">
-              <span className="h-1.5 w-1.5 rounded-pill bg-sale" />{" "}
+            // Shaped like a price tag: pointed on the left, with a punched hole
+            <p className="mb-5 inline-flex items-center bg-canvas pt-2 pr-4 pb-1.5 pl-9 font-display text-xl leading-none tracking-wider text-ink uppercase [clip-path:polygon(14px_0,100%_0,100%_100%,14px_100%,0_50%)] [mask-image:radial-gradient(circle_at_19px_50%,transparent_3.5px,black_4px)]">
               {content.eyebrow}
             </p>
           )}
