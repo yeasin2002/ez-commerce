@@ -6,6 +6,7 @@ import { Offers } from "@/feature/shop/Offers";
 import { ProductGallery } from "@/feature/shop/ProductGallery";
 import { PromoMarquee } from "@/feature/shop/PromoMarquee";
 import { ProductReviews } from "@/feature/shop/reviews/ProductReviews";
+import { RecentlyViewed } from "@/feature/shop/RecentlyViewed";
 import { RelatedProducts } from "@/feature/shop/RelatedProducts";
 import { SingleProductInfo } from "@/feature/shop/single-product-Info";
 import { listCategories } from "@lib/data/categories";
@@ -118,6 +119,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
             countryCode={countryCode}
           />
         </Suspense>
+        <RecentlyViewed
+          currentProductId={product.id}
+          countryCode={countryCode}
+        />
       </div>
     </div>
   );
