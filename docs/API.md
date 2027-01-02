@@ -23,6 +23,7 @@ The code of each route is in `apps/backend/src/api`, in a folder with the same p
 | GET | `/store/offers` | Texts of active automatic promotions for products. Never codes |
 | GET | `/store/best-sellers` | Product IDs by number sold |
 | GET | `/store/size-guides` | The size guide of a product |
+| GET | `/store/loyalty` | The rules of the points program |
 | POST | `/store/carts/:id/personalised-items` | Adds a product with a printed name or number. The server sets the price |
 | POST | `/store/order-lookup` | Finds an order by number and email or phone, without private details |
 | GET, POST | `/store/reviews` | Lists approved reviews, or adds one |
@@ -44,6 +45,9 @@ The code of each route is in `apps/backend/src/api`, in a folder with the same p
 | GET | `/store/customers/me/orders/:id/self-service` | What the customer can do with the order, and why not |
 | POST | `/store/customers/me/orders/:id/cancel` | Cancels the order |
 | POST | `/store/customers/me/orders/:id/returns` | Asks for a return |
+| GET | `/store/customers/me/loyalty` | Points, history, vouchers and invite code |
+| POST | `/store/customers/me/loyalty/vouchers` | Swaps points for a voucher |
+| POST | `/store/customers/me/loyalty/referral` | Saves the invite code of a friend |
 
 Medusa's own `POST /store/returns` is blocked on purpose. Use the route above.
 
@@ -58,6 +62,8 @@ Medusa's own `POST /store/returns` is blocked on purpose. Use the route above.
 | GET, POST | `/admin/newsletters` | Lists newsletters, or writes one |
 | * | `/admin/newsletters/:id`, `/:id/test`, `/:id/send` | One newsletter: change it, send a test, send it to everyone |
 | GET, POST | `/admin/size-guides` | Lists or saves the size guides |
+| GET, POST | `/admin/loyalty` | Shows or saves the loyalty settings |
+| GET, POST | `/admin/customers/:id/loyalty` | Shows or corrects the points of a customer |
 | GET | `/admin/reviews` | Lists reviews |
 | POST, DELETE | `/admin/reviews/:id` | Approves, rejects or deletes a review |
 | GET | `/admin/store-content` | All store content |

@@ -335,3 +335,17 @@ Developer reference for the features built across `apps/backend` (Medusa 2.25.8)
 - **Environment variables:** `CART_REMINDER_HOURS` (default 4, `0` switches reminders off).
 - **Good to know:** changing `JWT_SECRET` breaks links in emails that were already sent.
 - **Tests:** `stock-alerts.spec.ts`, `cart-reminders.spec.ts`, `send-newsletter.spec.ts`
+
+---
+
+## 22. Loyalty points and referrals
+
+- **What it does:** Customers with an account earn points on delivered orders and swap them for a one-time voucher. Inviting a friend gives both people points. Off by default, and only in BDT.
+- **Points:** `loyalty_entry` is a list that only grows, and the balance is its sum. It can go below zero when an order is returned after its points were spent.
+- **Earning:** `workflows/sync-order-points.ts` compares what an order should give now with what it gave before, so running it again is safe. It runs after each delivery, received return and cancellation, and the hourly job `sync-loyalty-points` repeats it for orders changed in the last 3 days. Each order keeps the rate it was first given.
+- **Vouchers:** normal Medusa promotions, with a limit of one use and a rule for one customer. So prices and payments needed no new code.
+- **Referrals:** a phone number from someone else's earlier order doesn't count as a new friend.
+- **Settings:** saved in `store_content` under `loyalty`. Admin page **Loyalty**, and a box on each customer page.
+- **Where the code is:** `modules/loyalty`, `utils/loyalty.ts`, `feature/rewards/`, page `/account/rewards`
+- **Good to know:** Medusa's line `total` already leaves out returned items. Don't subtract them again.
+- **Tests:** `loyalty.spec.ts`

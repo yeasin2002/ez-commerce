@@ -57,7 +57,7 @@ Copy each `.env.template` to `.env` first. [setup.md](../setup.md) has the full 
 
 | Folder | What |
 |---|---|
-| `modules/` | Our own modules: `review`, `wishlist`, `contact`, `store_content`, `newsletter`, `stock_alert`, `cart_reminder`, `online_payment`, `steadfast`. Providers: `sslcommerz`, `smtp`, `facebook_auth` |
+| `modules/` | Our own modules: `review`, `wishlist`, `contact`, `store_content`, `newsletter`, `stock_alert`, `cart_reminder`, `loyalty`, `online_payment`, `steadfast`. Providers: `sslcommerz`, `smtp`, `facebook_auth` |
 | `workflows/` | Business logic. Routes should only call these |
 | `api/` | Routes, listed in [API.md](API.md) |
 | `api/**/middlewares.ts` | Validation, limits and login checks, joined in `api/middlewares.ts` |

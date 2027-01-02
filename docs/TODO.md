@@ -36,6 +36,7 @@ Every open task has a number. To start one, just say its number, for example "do
 - [x] Offers explained on product pages and in the cart (B15)
 - [x] Real best sellers on the homepage (B20)
 - [x] Name and number printing, as an option for any product (B17)
+- [x] Loyalty points and inviting friends, switched off until you turn it on (B16)
 
 **Checkout and orders**
 - [x] Buy Now button (B5)
@@ -66,7 +67,7 @@ Every open task has a number. To start one, just say its number, for example "do
 
 ---
 
-## Part 2: Left from your own plan
+## Part 2: ✅ Left from your own plan
 
 ### A. Before you open the store
 
@@ -92,7 +93,6 @@ More detail is in the checklist at the end of [OWNER-GUIDE.md](OWNER-GUIDE.md).
 | B1 | SMS for order confirmation and shipping. Plan: [SMS-GUIDE.md](SMS-GUIDE.md) | Your plan asks for email or SMS, and only email exists | M |
 | B2 | Login with phone number | Your plan lists it as an option. Needs B1 | M |
 | B12 | Bangla language | The store is English only | L |
-| B16 | Loyalty points and referrals | Later, when you have repeat customers | L |
 | B18 | Android app release | The project exists, but still opens a store on your own computer | M |
 | B19 | iPhone app | Not started. Needs a Mac and a paid Apple account | L |
 
@@ -173,7 +173,7 @@ A government survey for 2024-25 found that about 87% of online shoppers use Cash
 3. **Sell more:** D8, C7 then D9
 4. **Before you add electronics or other products:** E1, E3, E4
 5. **When orders grow:** F1 to F4, D3, D13
-6. **Later:** B12, B16, B18, B19, D14, E10
+6. **Later:** B12, B18, B19, D14, E10
 
 If you can only do one big feature next, choose **B1 (SMS)**. Order messages, fake-order checks, phone login and checkout without email all depend on it.
 

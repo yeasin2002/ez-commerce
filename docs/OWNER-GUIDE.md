@@ -165,6 +165,17 @@ Make the offer under **Promotions** and choose **Automatic**. The shop then expl
 
 ---
 
+## Loyalty points and invitations
+
+This is off until you switch it on. Open **Loyalty**, check the numbers, switch it on and save. Only orders placed after that count.
+
+- **Earning:** customers with an account get points when you mark an order as delivered. At first it's 1 point for every ৳100 paid for products. Returns and cancellations take the points back.
+- **Spending:** customers swap points for a voucher in the cart or under **Rewards** in their account. At first 1 point is worth ৳1, from 50 points. A voucher works once, only for that person. If you cancel the order, its points come back.
+- **Inviting:** the friend and the person who invited them each get 100 points when the friend's first order of ৳500 or more is delivered. Use 0 points to switch this off.
+- **Corrections:** open a customer, scroll to **Loyalty points**, and add or remove points with a reason.
+
+---
+
 ## Newsletters and automatic emails
 
 These need your email account (SMTP).
