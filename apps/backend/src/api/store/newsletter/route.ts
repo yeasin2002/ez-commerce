@@ -8,9 +8,10 @@ export async function POST(
 ) {
   const { email } = req.validatedBody;
 
-  const { result } = await createSubscriberWorkflow(req.scope).run({
+  await createSubscriberWorkflow(req.scope).run({
     input: { email },
   });
 
-  return res.status(200).json({ subscriber: result });
+  // The same answer for everyone, so it doesn't tell who is subscribed
+  return res.status(200).json({ success: true });
 }

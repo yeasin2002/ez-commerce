@@ -76,15 +76,16 @@ medusaIntegrationTestRunner({
       const res = await subscribe("New.User@Example.com");
 
       expect(res.status).toBe(200);
-      expect(res.data.subscriber.email).toBe("new.user@example.com");
+      const list = await api.get("/admin/newsletter", adminConfig);
+      expect(list.data.subscribers[0].email).toBe("new.user@example.com");
     });
 
-    it("returns the existing subscriber for a duplicate email", async () => {
+    it("saves an email once, and answers the same both times", async () => {
       const first = await subscribe("dup@example.com");
       const second = await subscribe("DUP@example.com");
 
       expect(second.status).toBe(200);
-      expect(second.data.subscriber.id).toBe(first.data.subscriber.id);
+      expect(second.data).toEqual(first.data);
 
       const list = await api.get("/admin/newsletter", adminConfig);
       expect(list.data.count).toBe(1);
@@ -105,8 +106,9 @@ medusaIntegrationTestRunner({
     });
 
     it("deletes a subscriber", async () => {
-      const { data } = await subscribe("bye@example.com");
-      const path = `/admin/newsletter/${data.subscriber.id}`;
+      await subscribe("bye@example.com");
+      const { data } = await api.get("/admin/newsletter", adminConfig);
+      const path = `/admin/newsletter/${data.subscribers[0].id}`;
 
       const anonymous = await api.delete(path, { validateStatus });
       expect(anonymous.status).toBe(401);
@@ -134,6 +136,13 @@ medusaIntegrationTestRunner({
 
       const remaining = await service.listSubscribers();
       expect(remaining.map((s) => s.email)).toEqual(["existing@example.com"]);
+    });
+
+    // Last, because the limit stays for the other tests
+    it("limits how often one visitor can subscribe addresses", async () => {
+      const statuses: number[] = [];
+      for (let i = 0; i < 31; i++) statuses.push((await subscribe(`many${i}@example.com`)).status);
+      expect(statuses.at(-1)).toBe(429);
     });
   },
 });
