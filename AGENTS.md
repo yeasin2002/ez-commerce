@@ -141,6 +141,23 @@ Each app has an `.env.template` that explains every setting. Copy it to `.env`, 
 - **Storefront, optional:** `NEXT_PUBLIC_DEFAULT_REGION`, `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`, `NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED`, `NEXT_PUBLIC_SENTRY_DSN`
 
 
+## Agent skills
+
+The `mattpocock-skills` plugin is set up for this project. The owner's rules at the top of this file come before a skill's own steps: ask before running full test suites or starting sub-agents, work on `main`, and don't push unless asked.
+
+### Issue tracker
+
+Tickets and specs are local files in `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one set for the whole project. See `docs/agents/domain.md`.
+
+
 ## no modification permission. 
 Do not do any modification in node_modules or any other file/folder that are in .gitignore. 
 
