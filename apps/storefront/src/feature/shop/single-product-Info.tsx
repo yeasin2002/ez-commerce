@@ -14,6 +14,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { ShareButton } from "./share-button";
 import ShippingAndDeliveryCard from "./shipping-and-delivery.card";
+import { SizeGuide } from "./size-guide";
 
 export function SingleProductInfo({
   initialProduct,
@@ -186,6 +187,8 @@ export function SingleProductInfo({
           </div>
         );
       })}
+
+      <SizeGuide productId={product.id} />
 
       {/* Stock Status */}
       <p

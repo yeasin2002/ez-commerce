@@ -3,6 +3,7 @@ import { contactMessageAdminMiddlewares } from "./admin/contact-messages/middlew
 import { orderCourierAdminMiddlewares } from "./admin/orders/courier/middlewares";
 import { onlinePaymentAdminMiddlewares } from "./admin/online-payments/middlewares";
 import { reviewAdminMiddlewares } from "./admin/reviews/middlewares";
+import { sizeGuideAdminMiddlewares } from "./admin/size-guides/middlewares";
 import { storeContentAdminMiddlewares } from "./admin/store-content/middlewares";
 import { authMiddlewares } from "./auth/middlewares";
 import { sslcommerzHookMiddlewares } from "./hooks-sslcommerz/middlewares";
@@ -19,6 +20,8 @@ import { orderLookupStoreMiddlewares } from "./store/order-lookup/middlewares";
 import { orderPrivacyStoreMiddlewares } from "./store/orders/middlewares";
 import { reviewStoreMiddlewares } from "./store/reviews/middlewares";
 import { stockAlertStoreMiddlewares } from "./store/stock-alerts/middlewares";
+import { sizeGuideStoreMiddlewares } from "./store/size-guides/middlewares";
+import { searchSuggestionStoreMiddlewares } from "./store/search-suggestions/middlewares";
 import { reportingErrorHandler } from "../utils/error-monitoring";
 
 export default defineMiddlewares({
@@ -35,12 +38,15 @@ export default defineMiddlewares({
     ...orderLookupStoreMiddlewares,
     ...orderPrivacyStoreMiddlewares,
     ...reviewStoreMiddlewares,
+    ...searchSuggestionStoreMiddlewares,
     ...stockAlertStoreMiddlewares,
+    ...sizeGuideStoreMiddlewares,
     ...wishlistStoreMiddlewares,
     ...contactMessageAdminMiddlewares,
     ...orderCourierAdminMiddlewares,
     ...onlinePaymentAdminMiddlewares,
     ...reviewAdminMiddlewares,
+    ...sizeGuideAdminMiddlewares,
     ...storeContentAdminMiddlewares,
     ...sslcommerzHookMiddlewares,
     ...steadfastHookMiddlewares,
