@@ -7,6 +7,7 @@ import { storeContentAdminMiddlewares } from "./admin/store-content/middlewares"
 import { authMiddlewares } from "./auth/middlewares";
 import { sslcommerzHookMiddlewares } from "./hooks-sslcommerz/middlewares";
 import { steadfastHookMiddlewares } from "./hooks-steadfast/middlewares";
+import { bestSellerStoreMiddlewares } from "./store/best-sellers/middlewares";
 import { contactStoreMiddlewares } from "./store/contact/middlewares";
 import { customerOrderStoreMiddlewares } from "./store/customers/me/orders/middlewares";
 import { customerPasswordStoreMiddlewares } from "./store/customers/me/password/middlewares";
@@ -17,6 +18,7 @@ import { onlinePaymentStoreMiddlewares } from "./store/online-payments/middlewar
 import { orderLookupStoreMiddlewares } from "./store/order-lookup/middlewares";
 import { orderPrivacyStoreMiddlewares } from "./store/orders/middlewares";
 import { reviewStoreMiddlewares } from "./store/reviews/middlewares";
+import { stockAlertStoreMiddlewares } from "./store/stock-alerts/middlewares";
 import { reportingErrorHandler } from "../utils/error-monitoring";
 
 export default defineMiddlewares({
@@ -24,6 +26,7 @@ export default defineMiddlewares({
   routes: [
     ...authMiddlewares,
     ...allowedFieldsStoreMiddlewares,
+    ...bestSellerStoreMiddlewares,
     ...contactStoreMiddlewares,
     ...customerOrderStoreMiddlewares,
     ...customerPasswordStoreMiddlewares,
@@ -32,6 +35,7 @@ export default defineMiddlewares({
     ...orderLookupStoreMiddlewares,
     ...orderPrivacyStoreMiddlewares,
     ...reviewStoreMiddlewares,
+    ...stockAlertStoreMiddlewares,
     ...wishlistStoreMiddlewares,
     ...contactMessageAdminMiddlewares,
     ...orderCourierAdminMiddlewares,

@@ -8,6 +8,7 @@ import { Marquee } from "@/feature/home/Marquee";
 import { Newsletter } from "@/feature/home/Newsletter";
 import { ProductGrid } from "@/feature/home/ProductGrid";
 import { ValueProps } from "@/feature/home/ValueProps";
+import { listBestSellers } from "@lib/data/best-sellers";
 import { listCategories } from "@lib/data/categories";
 import { listCollectionProducts } from "@lib/data/products";
 import { getStoreContent } from "@lib/data/store-content";
@@ -22,7 +23,10 @@ export default async function HomePage({
   const [content, categories, bestSellers, newArrivals] = await Promise.all([
     getStoreContent(),
     orEmpty(listCategories({ fields: "id,name,handle,*products" })),
-    orEmpty(listCollectionProducts("best-sellers", countryCode)),
+    listBestSellers(countryCode).catch((error) => {
+      console.error("[Storefront] The best sellers could not be loaded", error);
+      return { products: [], isFromSales: false };
+    }),
     orEmpty(listCollectionProducts("new-arrivals", countryCode)),
   ]);
 
@@ -38,9 +42,13 @@ export default async function HomePage({
       <ProductGrid
         eyebrow="Trending"
         title="Best Sellers"
-        subtitle="This month's most-worn kits."
-        products={bestSellers}
-        viewAllHref={`/${countryCode}/collections/best-sellers`}
+        subtitle="What our customers love most."
+        products={bestSellers.products}
+        viewAllHref={
+          bestSellers.isFromSales
+            ? `/${countryCode}/shop?sort=best-selling`
+            : `/${countryCode}/collections/best-sellers`
+        }
       />
       <EditorialTiles
         countryCode={countryCode}
