@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import { ShopGrid, ProductSkeletonGrid } from "./ShopGrid";
+import { getRatingLabel } from "./ShopSidebar";
 import { ShopToolbar } from "./ShopToolbar";
 import { useShopProducts, type ShopScope } from "./use-shop-products";
 
@@ -61,7 +62,16 @@ export function ShopContent({ countryCode, scope }: ShopContentProps) {
     return 0;
   });
 
-  const { q, size: sizes, minPrice, maxPrice, inStock } = filters;
+  const {
+    q,
+    size: sizes,
+    color: colors,
+    brand: brands,
+    rating,
+    minPrice,
+    maxPrice,
+    inStock,
+  } = filters;
   const formatPrice = (amount: number) =>
     convertToLocale({ amount, currency_code: region?.currency_code ?? "" });
 
@@ -90,6 +100,24 @@ export function ShopContent({ countryCode, scope }: ShopContentProps) {
       clear: () => setFilters({ size: sizes.filter((s) => s !== size) }),
     }),
   );
+  colors.forEach((color) =>
+    activeFilters.push({
+      label: `Colour ${color}`,
+      clear: () => setFilters({ color: colors.filter((c) => c !== color) }),
+    }),
+  );
+  brands.forEach((brand) =>
+    activeFilters.push({
+      label: `Brand ${brand}`,
+      clear: () => setFilters({ brand: brands.filter((b) => b !== brand) }),
+    }),
+  );
+  if (rating !== null) {
+    activeFilters.push({
+      label: getRatingLabel(rating),
+      clear: () => setFilters({ rating: null }),
+    });
+  }
   if (minPrice !== null) {
     activeFilters.push({
       label: `From ${formatPrice(minPrice)}`,

@@ -1,6 +1,7 @@
 import { useCategories } from "@lib/hooks/api/use-categories";
 import { useCollectionByHandle } from "@lib/hooks/api/use-collections";
 import { useProducts } from "@lib/hooks/api/use-products";
+import { useRatings } from "@lib/hooks/api/use-reviews";
 import { mapStoreProductToProduct } from "@lib/util/map-product";
 import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { HttpTypes } from "@medusajs/types";
@@ -8,6 +9,7 @@ import {
   parseAsArrayOf,
   parseAsBoolean,
   parseAsFloat,
+  parseAsInteger,
   parseAsString,
   useQueryStates,
 } from "nuqs";
@@ -17,6 +19,9 @@ const FILTERS = {
   category: parseAsString,
   collection: parseAsString,
   size: parseAsArrayOf(parseAsString).withDefault([]),
+  color: parseAsArrayOf(parseAsString).withDefault([]),
+  brand: parseAsArrayOf(parseAsString).withDefault([]),
+  rating: parseAsInteger,
   minPrice: parseAsFloat,
   maxPrice: parseAsFloat,
   inStock: parseAsBoolean.withDefault(false),
@@ -25,9 +30,31 @@ const FILTERS = {
 /** What a category or collection page fixes. It overrides the URL. */
 export type ShopScope = { categoryId?: string; collectionId?: string };
 
+const getOption = (
+  variant: HttpTypes.StoreProductVariant,
+  ...titles: string[]
+) =>
+  variant.options?.find((o) =>
+    titles.includes(o.option?.title?.trim().toLowerCase() ?? ""),
+  )?.value;
 const getSize = (variant: HttpTypes.StoreProductVariant) =>
-  variant.options?.find((o) => o.option?.title?.toLowerCase() === "size")
-    ?.value;
+  getOption(variant, "size");
+const getColor = (variant: HttpTypes.StoreProductVariant) =>
+  getOption(variant, "color", "colour");
+/** Staff enter the brand as the product type. */
+const getBrand = (product: HttpTypes.StoreProduct) => product.type?.value;
+
+// Staff type these by hand, so "Red" and "red" are the same choice
+const toKey = (value?: string) => value?.trim().toLowerCase() ?? "";
+const matches = (selected: string[], value?: string) =>
+  selected.length === 0 || selected.some((s) => toKey(s) === toKey(value));
+/** The different values in A-Z order, without empty ones. */
+const getChoices = (values: (string | undefined)[]) =>
+  [
+    ...new Map(
+      values.flatMap((v) => (v?.trim() ? [[toKey(v), v.trim()]] : [])),
+    ).values(),
+  ].sort((a, b) => a.localeCompare(b, "en"));
 
 /** The shop filters from the URL and the products that match them. */
 export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
@@ -37,7 +64,18 @@ export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
     category: scope.categoryId ? null : urlFilters.category,
     collection: scope.collectionId ? null : urlFilters.collection,
   };
-  const { size: sizes, minPrice, maxPrice, inStock } = filters;
+  const {
+    size: sizes,
+    color: colors,
+    brand: brands,
+    rating: minRating,
+    minPrice,
+    maxPrice,
+    inStock,
+  } = filters;
+  const ratings = useRatings();
+  const hasRating = (productId: string, stars: number) =>
+    (ratings.data?.[productId]?.average ?? 0) >= stars;
 
   const categories = useCategories();
   const collection = useCollectionByHandle(filters.collection || "");
@@ -67,13 +105,19 @@ export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
   const allProducts = query.data ?? [];
 
   const products = allProducts
-    // One variant has to match both the size and the stock filter
     .filter(
       (product) =>
-        (sizes.length === 0 && !inStock) ||
+        matches(brands, getBrand(product)) &&
+        (minRating === null || hasRating(product.id, minRating)),
+    )
+    // One variant has to match the size, colour and stock filters together
+    .filter(
+      (product) =>
+        (sizes.length === 0 && colors.length === 0 && !inStock) ||
         product.variants?.some(
           (v) =>
             (sizes.length === 0 || sizes.includes(getSize(v) ?? "")) &&
+            matches(colors, getColor(v)) &&
             (!inStock || getAvailableQuantity(v) > 0),
         ),
     )
@@ -93,8 +137,17 @@ export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
     ),
   ].filter((size): size is string => !!size);
 
+  const availableColors = getChoices(
+    allProducts.flatMap((p) => (p.variants ?? []).map(getColor)),
+  );
+  const availableBrands = getChoices(allProducts.map(getBrand));
+  const availableRatings = [4, 3, 2, 1].filter((stars) =>
+    allProducts.some((p) => hasRating(p.id, stars)),
+  );
+
   const isError =
     query.isError ||
+    (minRating !== null && ratings.isError) ||
     (!!filters.category && categories.isError) ||
     (!!filters.collection && collection.isError);
 
@@ -107,12 +160,18 @@ export function useShopProducts(countryCode: string, scope: ShopScope = {}) {
     collection: collection.data,
     products,
     availableSizes,
-    isLoading: !isError && query.isPending,
+    availableColors,
+    availableBrands,
+    availableRatings,
+    isLoading: 
+      !isError &&
+      (query.isPending || (minRating !== null && ratings.isPending)),
     isError,
     isRefetching: query.isRefetching,
     refetch: () => {
       if (categories.isError) categories.refetch();
       if (collection.isError) collection.refetch();
+      if (ratings.isError) ratings.refetch();
       query.refetch();
     },
   };

@@ -62,16 +62,38 @@ export function ShopSidebar({ countryCode, scope }: ShopSidebarProps) {
   );
 }
 
+export const getRatingLabel = (stars: number) =>
+  stars >= 5 ? `${stars} stars` : `${stars}+ stars`;
+
 const HEADING = "mb-4 text-sm font-semibold uppercase tracking-wider";
 
 function ShopFilters({ countryCode, scope }: ShopSidebarProps) {
   const { region } = useRegion(countryCode);
-  const { filters, setFilters, categories, category, availableSizes } =
-    useShopProducts(countryCode, scope);
-  const { size: sizes, minPrice, maxPrice, inStock } = filters;
+  const {
+    filters,
+    setFilters,
+    categories,
+    category,
+    availableSizes,
+    availableColors,
+    availableBrands,
+    availableRatings,
+  } = useShopProducts(countryCode, scope);
+  const {
+    size: sizes,
+    color: colors,
+    brand: brands,
+    rating,
+    minPrice,
+    maxPrice,
+    inStock,
+  } = filters;
 
-  // Keeps a selected size visible when no loaded product has it
-  const sizeChoices = [...new Set([...availableSizes, ...sizes])];
+  // Keeps the selected rating visible when no loaded product has it
+  const ratingChoices =
+    rating === null || availableRatings.includes(rating)
+      ? availableRatings
+      : [...availableRatings, rating];
 
   const handlePriceSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -152,27 +174,42 @@ function ShopFilters({ countryCode, scope }: ShopSidebarProps) {
         </form>
       </section>
 
-      {sizeChoices.length > 0 && (
+      <ChoiceFilter
+        title="Brand"
+        choices={availableBrands}
+        selected={brands}
+        onChange={(brand) => setFilters({ brand })}
+      />
+      <ChoiceFilter
+        title="Colour"
+        choices={availableColors}
+        selected={colors}
+        onChange={(color) => setFilters({ color })}
+      />
+      <ChoiceFilter
+        title="Size"
+        choices={availableSizes}
+        selected={sizes}
+        onChange={(size) => setFilters({ size })}
+      />
+
+      {ratingChoices.length > 0 && (
         <section>
-          <h2 className={HEADING}>Size</h2>
+          <h2 className={HEADING}>Rating</h2>
           <div className="flex flex-wrap gap-2">
-            {sizeChoices.map((size) => {
-              const isActive = sizes.includes(size);
+            {ratingChoices.map((stars) => {
+              const isActive = stars === rating;
               return (
                 <Button
-                  key={size}
+                  key={stars}
                   variant={isActive ? "default" : "outline"}
                   aria-pressed={isActive}
-                  className="min-w-11 rounded-full"
+                  className="rounded-full"
                   onClick={() =>
-                    setFilters({
-                      size: isActive
-                        ? sizes.filter((s) => s !== size)
-                        : [...sizes, size],
-                    })
+                    setFilters({ rating: isActive ? null : stars })
                   }
                 >
-                  {size}
+                  {getRatingLabel(stars)}
                 </Button>
               );
             })}
@@ -188,5 +225,52 @@ function ShopFilters({ countryCode, scope }: ShopSidebarProps) {
         In stock only
       </label>
     </div>
+  );
+}
+
+interface ChoiceFilterProps {
+  title: string;
+  choices: string[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+}
+
+/** A filter where several values can be chosen. Hidden without any values. */
+function ChoiceFilter({
+  title,
+  choices,
+  selected,
+  onChange,
+}: ChoiceFilterProps) {
+  // Keeps a selected value visible when no loaded product has it
+  const allChoices = [...new Set([...choices, ...selected])];
+  if (allChoices.length === 0) return null;
+
+  return (
+    <section>
+      <h2 className={HEADING}>{title}</h2>
+      <div className="flex flex-wrap gap-2">
+        {allChoices.map((choice) => {
+          const isActive = selected.includes(choice);
+          return (
+            <Button
+              key={choice}
+              variant={isActive ? "default" : "outline"}
+              aria-pressed={isActive}
+              className="min-w-11 max-w-full rounded-full"
+              onClick={() =>
+                onChange(
+                  isActive
+                    ? selected.filter((s) => s !== choice)
+                    : [...selected, choice],
+                )
+              }
+            >
+              <span className="truncate">{choice}</span>
+            </Button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

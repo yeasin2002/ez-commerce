@@ -25,10 +25,17 @@ export const useProductReviews = (
       : undefined,
   });
 
+const ratingsQuery = {
+  queryKey: REVIEW_KEYS.ratings(),
+  queryFn: () => reviewsApi.ratings().then(({ ratings }) => ratings),
+};
+
+/** Ratings of every reviewed product, by product ID. */
+export const useRatings = () => useQuery(ratingsQuery);
+
 /** The rating on a product card. All cards of a page share one request. */
 export const useRating = (productId: string) =>
   useQuery({
-    queryKey: REVIEW_KEYS.ratings(),
-    queryFn: () => reviewsApi.ratings().then(({ ratings }) => ratings),
+    ...ratingsQuery,
     select: (ratings) => ratings[productId],
   }).data;
