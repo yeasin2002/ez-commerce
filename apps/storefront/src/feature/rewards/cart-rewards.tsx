@@ -43,7 +43,8 @@ export function CartRewards({ isCartBusy }: CartRewardsProps) {
   const productsTotal = Math.max(0, cart.item_total - cart.item_tax_total);
   // Some products never get a discount, so a voucher can't pay for them
   const discountable = (cart.items ?? []).reduce(
-    (sum, item) => (item.is_discountable === false ? sum - item.total : sum),
+    (sum, item) =>
+      item.is_discountable === false ? sum - (item.total ?? 0) : sum,
     productsTotal,
   );
   // A voucher works once, so more points than this would be lost
