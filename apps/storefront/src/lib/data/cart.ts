@@ -467,7 +467,6 @@ export async function continueAsGuest(): Promise<CheckoutResult> {
           ? [{ variant_id: item.variant_id, quantity: item.quantity }]
           : [],
       ),
-      promo_codes: cart.promotions.flatMap(({ code }) => code ?? []),
     });
     for (const item of cart.items ?? []) {
       const personalisation = getPersonalisation(item);
@@ -487,6 +486,11 @@ export async function continueAsGuest(): Promise<CheckoutResult> {
         }
         notMoved.push(getItemName(item));
       }
+    }
+    // After the items, because Medusa drops a code that gives no discount yet
+    const promo_codes = cart.promotions.flatMap(({ code }) => code ?? []);
+    if (promo_codes.length) {
+      await sdk.store.cart.update(guestCart.id, { promo_codes });
     }
     await setCartId(guestCart.id);
   } catch (error) {
