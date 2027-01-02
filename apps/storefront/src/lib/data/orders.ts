@@ -133,6 +133,32 @@ export const listOrders = async (
     .catch((err) => medusaError(err));
 };
 
+const OWN_ORDER_FIELDS = [
+  "+item_subtotal",
+  "+shipping_subtotal",
+  "+discount_subtotal",
+  "+tax_total",
+  "+canceled_at",
+  "*items",
+  "*shipping_address",
+  "*billing_address",
+  "*shipping_methods",
+  "*fulfillments",
+  "*fulfillments.labels",
+  "*payment_collections.payments",
+].join(",");
+
+/**
+ * An order of the signed-in customer, or null. GET /store/orders/:id also returns guest orders
+ * to anyone, so this uses the list, which only has the customer's own orders.
+ */
+export const retrieveOwnOrder = async (
+  id: string,
+): Promise<OrderDetails | null> => {
+  const [order] = await listOrders(1, 0, { id, fields: OWN_ORDER_FIELDS });
+  return (order as OrderDetails | undefined) ?? null;
+};
+
 /** What the customer can still do with their order. Null when it can't be loaded. */
 export const getOrderSelfService = async (
   id: string,

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Button } from "@/components/ui/button";
 import {
   AddressLines,
+  BuyAgain,
   DeliveryMethod,
   formatOrderDate,
   getOrderStatus,
@@ -13,9 +15,8 @@ import {
 } from "@/feature/account";
 import {
   getOrderSelfService,
-  listOrders,
   listReturnReasons,
-  type OrderDetails,
+  retrieveOwnOrder,
 } from "@/lib/data/orders";
 import { getOrderProvider, PAYMENT_LABELS } from "@lib/util/payment";
 import { IconArrowLeft } from "@tabler/icons-react";
@@ -33,32 +34,14 @@ interface PageProps {
   }>;
 }
 
-const ORDER_FIELDS = [
-  "+item_subtotal",
-  "+shipping_subtotal",
-  "+discount_subtotal",
-  "+tax_total",
-  "+canceled_at",
-  "*items",
-  "*shipping_address",
-  "*billing_address",
-  "*shipping_methods",
-  "*fulfillments",
-  "*fulfillments.labels",
-  "*payment_collections.payments",
-].join(",");
-
 export default async function OrderDetailsPage({ params }: PageProps) {
   const { countryCode, id } = await params;
 
-  // GET /store/orders/:id returns any customer's order. The list endpoint only
-  // returns orders of the signed-in customer, so it is used for the lookup.
-  const [orders, selfService, reasons] = await Promise.all([
-    listOrders(1, 0, { id, fields: ORDER_FIELDS }),
+  const [order, selfService, reasons] = await Promise.all([
+    retrieveOwnOrder(id),
     getOrderSelfService(id),
     listReturnReasons(),
   ]);
-  const [order] = orders as OrderDetails[];
 
   if (!order) {
     notFound();
@@ -92,6 +75,15 @@ export default async function OrderDetailsPage({ params }: PageProps) {
             Placed on {formatOrderDate(order.created_at, true)}
           </p>
         </div>
+        <Button
+          asChild
+          variant="outline"
+          className="h-10 self-start rounded-full px-5 text-xs font-semibold"
+        >
+          <Link href={`/${countryCode}/account/orders/details/${id}/invoice`}>
+            Invoice
+          </Link>
+        </Button>
       </div>
 
       {/* Detailed Columns Grid */}
@@ -105,6 +97,7 @@ export default async function OrderDetailsPage({ params }: PageProps) {
             reasons={reasons}
           />
           <OrderItems order={order} />
+          <BuyAgain orderId={order.id} countryCode={countryCode} />
 
           {/* Shipping & Payment Grid row */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

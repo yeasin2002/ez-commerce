@@ -10,6 +10,7 @@ import {
 import { getCheckoutStep, getSelectedProvider } from "@/feature/checkout/steps";
 import medusaError from "@lib/util/medusa-error";
 import { isOnlinePayment, PAYMENT_LABELS } from "@lib/util/payment";
+import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { FetchError } from "@medusajs/js-sdk";
 import { HttpTypes } from "@medusajs/types";
 import { updateTag } from "next/cache";
@@ -27,6 +28,7 @@ import { retrieveCustomer } from "./customer";
 import { listCartShippingMethods } from "./fulfillment";
 import { getRegion } from "./regions";
 import { getLocale } from "./locale-actions";
+import { retrieveOwnOrder } from "./orders";
 
 // Checkout actions return errors instead of throwing, because Next.js hides the
 // message of a thrown server action error in production.
@@ -444,22 +446,35 @@ export async function continueAsGuest(): Promise<CheckoutResult> {
   return { success: true };
 }
 
-// Names the items that no longer have enough stock.
-async function describeStockProblem(cart: HttpTypes.StoreCart) {
-  const items = cart.items ?? [];
+// The variants of these items that are still for sale, with their stock.
+async function listItemVariants(items: { product_id?: string | null }[]) {
+  const ids = [...new Set(items.flatMap(({ product_id }) => product_id ?? []))];
+  if (!ids.length) return [];
+
   const { products } =
     await sdk.client.fetch<HttpTypes.StoreProductListResponse>(
       "/store/products",
       {
         query: {
-          id: items.map((item) => item.product_id),
-          limit: items.length,
+          id: ids,
+          limit: ids.length,
           fields: "id,*variants,+variants.inventory_quantity",
         },
         cache: "no-store",
       },
     );
-  const variants = products.flatMap((product) => product.variants ?? []);
+  return products.flatMap((product) => product.variants ?? []);
+}
+
+const getItemName = (item: {
+  product_title?: string | null;
+  variant_title?: string | null;
+}) => [item.product_title, item.variant_title].filter(Boolean).join(" - ");
+
+// Names the items that no longer have enough stock.
+async function describeStockProblem(cart: HttpTypes.StoreCart) {
+  const items = cart.items ?? [];
+  const variants = await listItemVariants(items);
 
   const problems = items.flatMap((item) => {
     const variant = variants.find(({ id }) => id === item.variant_id);
@@ -471,9 +486,7 @@ async function describeStockProblem(cart: HttpTypes.StoreCart) {
     ) {
       return [];
     }
-    const name = [item.product_title, item.variant_title]
-      .filter(Boolean)
-      .join(" - ");
+    const name = getItemName(item);
     return available > 0
       ? `only ${available} left of ${name}`
       : `${name} is sold out`;
@@ -482,6 +495,76 @@ async function describeStockProblem(cart: HttpTypes.StoreCart) {
   return problems.length
     ? `Please update your cart: ${problems.join(", ")}.`
     : null;
+}
+
+/**
+ * Puts the items of an earlier order in the cart again, at today's prices.
+ * @returns How many lines were added, and a sentence for everything that was left out.
+ */
+export async function buyAgain(
+  orderId: string,
+  countryCode: string,
+): Promise<
+  { added: number; notes: string[]; error: null } | { error: string }
+> {
+  try {
+    const [order, cart] = await Promise.all([
+      retrieveOwnOrder(orderId),
+      retrieveCart(),
+    ]);
+    if (!order) return { error: "We couldn't find this order." };
+
+    const items = order.items ?? [];
+    const variants = await listItemVariants(items);
+    // Units in the cart count against the stock
+    const inCart: Record<string, number> = {};
+    for (const item of (!cart?.completed_at && cart?.items) || []) {
+      const id = item.variant_id ?? "";
+      inCart[id] = (inCart[id] ?? 0) + item.quantity;
+    }
+
+    let added = 0;
+    const notes: string[] = [];
+    for (const item of items) {
+      const name = getItemName(item);
+      const variant = variants.find(({ id }) => id === item.variant_id);
+      if (!variant) {
+        notes.push(`${name} is no longer for sale.`);
+        continue;
+      }
+      const available = getAvailableQuantity(variant);
+      if (available === 0) {
+        notes.push(`${name} is sold out.`);
+        continue;
+      }
+      const quantity = Math.min(
+        item.quantity,
+        available - (inCart[variant.id] ?? 0),
+      );
+      if (quantity <= 0) {
+        notes.push(`Your cart already has all we have left of ${name}.`);
+        continue;
+      }
+      try {
+        await addToCart({ variantId: variant.id, quantity, countryCode });
+      } catch (error) {
+        console.error("[Buy again]", error);
+        notes.push(`We couldn't add ${name}.`);
+        continue;
+      }
+      added += 1;
+      inCart[variant.id] = (inCart[variant.id] ?? 0) + quantity;
+      if (quantity < item.quantity) {
+        notes.push(
+          `We added ${quantity} of ${name} instead of ${item.quantity}, because there isn't more in stock.`,
+        );
+      }
+    }
+    return { added, notes, error: null };
+  } catch (error) {
+    console.error("[Buy again]", error);
+    return { error: "We couldn't reach the store. Please try again." };
+  }
 }
 
 /** Why this cart can't be ordered yet, or null. The page refreshes to show the step to fix. */
