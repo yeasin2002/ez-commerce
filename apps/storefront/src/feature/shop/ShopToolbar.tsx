@@ -76,6 +76,7 @@ export function ShopToolbar({
               <option value="za">Alphabetically, Z-A</option>
               <option value="low-high">Price, low to high</option>
               <option value="high-low">Price, high to low</option>
+              <option value="discount">Biggest discount</option>
               <option value="best-selling">Best Selling</option>
             </select>
             <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 text-mute">

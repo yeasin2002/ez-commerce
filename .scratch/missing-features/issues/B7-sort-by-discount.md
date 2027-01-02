@@ -1,11 +1,11 @@
 # B7: Sort by discount
 
-Status: ready-for-agent
+Status: done
 Group: 1
 Blocked by: None
 
 **What to build:** Shoppers can sort by biggest discount first.
 
-- [ ] Uses the percentage off
-- [ ] Products without a discount come last
-- [ ] Works across all pages of results, not only the loaded one
+- [x] Uses the percentage off
+- [x] Products without a discount come last
+- [x] Works across all pages of results, not only the loaded one

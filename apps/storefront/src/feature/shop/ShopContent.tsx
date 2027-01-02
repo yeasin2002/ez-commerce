@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import type { Product } from "@/feature/home/ProductCard";
 import { useRegion } from "@lib/hooks/api/use-regions";
 import { convertToLocale } from "@lib/util/money";
 import { X } from "lucide-react";
@@ -15,6 +16,10 @@ interface ShopContentProps {
   countryCode: string;
   scope?: ShopScope;
 }
+
+/** The part taken off the price on the card, not rounded. 0 without a discount. */
+const getDiscount = ({ price, original }: Product) =>
+  original && original > price ? (original - price) / original : 0;
 
 export function ShopContent({ countryCode, scope }: ShopContentProps) {
   const [viewMode, setViewMode] = useQueryState(
@@ -55,6 +60,11 @@ export function ShopContent({ countryCode, scope }: ShopContentProps) {
     }
     if (sortBy === "high-low") {
       return b.price - a.price;
+    }
+    if (sortBy === "discount") {
+      return (
+        getDiscount(b) - getDiscount(a) || a.name.localeCompare(b.name, "en")
+      );
     }
     if (sortBy === "best-selling") {
       return (b.soldCount || 0) - (a.soldCount || 0);
