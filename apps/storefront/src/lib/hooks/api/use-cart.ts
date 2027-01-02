@@ -5,10 +5,14 @@ import {
   updateLineItem as serverUpdateLineItem,
   deleteLineItem as serverDeleteLineItem,
   applyPromotions as serverApplyPromotions,
+  addVoucherToCart,
 } from "@lib/data/cart";
+import { createVoucher } from "@lib/data/loyalty";
+import type { Loyalty } from "@lib/api/loyalty";
 import type { PersonalisationText } from "@lib/util/personalisation";
 import { HttpTypes } from "@medusajs/types";
 import { useParams } from "next/navigation";
+import { LOYALTY_QUERY_KEY } from "./use-loyalty";
 import { useRegions } from "./use-regions";
 
 export const CART_QUERY_KEY = ["cart"] as const;
@@ -135,11 +139,65 @@ export const useApplyPromotion = () => {
 
   return useMutation({
     mutationFn: async (promoCode: string) => {
-      const result = await serverApplyPromotions([promoCode]);
+      // A new code replaces the old ones, but not the vouchers made from points
+      const cart = queryClient.getQueryData<HttpTypes.StoreCart | null>(
+        CART_QUERY_KEY,
+      );
+      const loyalty = queryClient.getQueryData<Loyalty | null>(
+        LOYALTY_QUERY_KEY,
+      );
+      const vouchers = (loyalty?.vouchers ?? [])
+        .map(({ code }) => code)
+        .filter((code) => cart?.promotions?.some((p) => p.code === code));
+
+      const result = await serverApplyPromotions([
+        ...new Set([...vouchers, promoCode]),
+      ]);
       if (!result.success) throw new Error(result.error);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });
     },
+  });
+};
+
+/** Puts a voucher in the cart: one the customer has, or a new one for their points. */
+export const useCartVoucher = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    // Without a connection it fails right away instead of running later
+    networkMode: "always",
+    mutationFn: async (source: { points: number } | { code: string }) => {
+      const unreachable = {
+        success: false as const,
+        error: "We couldn't reach the store. Please try again.",
+      };
+
+      if ("code" in source) {
+        const added = await addVoucherToCart(source.code).catch(
+          () => unreachable,
+        );
+        if (!added.success) throw new Error(added.error);
+        return;
+      }
+
+      const made = await createVoucher(source.points).catch(() => unreachable);
+      if (!made.success) throw new Error(made.error);
+
+      const { code } = made.voucher;
+      const added = await addVoucherToCart(code).catch(() => unreachable);
+      if (!added.success) {
+        throw new Error(
+          `Your points are now voucher ${code}, but we couldn't add it to this cart. ${added.error} You can still use the voucher later.`,
+        );
+      }
+    },
+    // Waits for the new cart and balance, so points can't be swapped twice
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: LOYALTY_QUERY_KEY }),
+      ]),
   });
 };

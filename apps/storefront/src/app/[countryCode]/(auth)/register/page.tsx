@@ -3,6 +3,7 @@
 import { AuthInput } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { SocialLogin } from "@/feature/auth/social-auth";
+import { InviteNote } from "@/feature/rewards/invite-note";
 import { signup } from "@/lib/data/customer";
 import { WISHLIST_QUERY_KEY } from "@/lib/hooks/use-wishlist";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,10 +41,12 @@ interface PageProps {
   params: Promise<{
     countryCode: string;
   }>;
+  searchParams: Promise<{ ref?: string | string[] }>;
 }
 
-export default function RegisterPage({ params }: PageProps) {
+export default function RegisterPage({ params, searchParams }: PageProps) {
   const { countryCode } = use(params);
+  const { ref: inviteCode } = use(searchParams);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -143,6 +146,8 @@ export default function RegisterPage({ params }: PageProps) {
             Join us to manage orders, wishlist, and track shipments.
           </p>
         </div>
+
+        <InviteNote code={inviteCode} />
 
         {/* Input Fields */}
         <div className="space-y-3.5 pt-2">

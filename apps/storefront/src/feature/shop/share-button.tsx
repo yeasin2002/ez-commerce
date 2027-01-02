@@ -4,11 +4,17 @@ import { Button } from "@/components/ui/button";
 import { Share2 } from "lucide-react";
 import { useState } from "react";
 
-export function ShareButton({ title }: { title: string }) {
+interface ShareButtonProps {
+  title: string;
+  /** The address to share. Without it, the current page. */
+  url?: string;
+}
+
+export function ShareButton({ title, url: otherUrl }: ShareButtonProps) {
   const [message, setMessage] = useState("");
 
   const handleShare = async () => {
-    const url = window.location.href;
+    const url = otherUrl ?? window.location.href;
     setMessage("");
 
     if (navigator.share) {
@@ -25,7 +31,11 @@ export function ShareButton({ title }: { title: string }) {
       await navigator.clipboard.writeText(url);
       setMessage("Link copied");
     } catch {
-      setMessage("Couldn't copy the link. Copy it from the address bar.");
+      setMessage(
+        otherUrl
+          ? "Couldn't copy the link. Select the text instead."
+          : "Couldn't copy the link. Copy it from the address bar.",
+      );
     }
   };
 

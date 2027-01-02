@@ -373,6 +373,34 @@ export async function applyPromotions(
   return { success: true };
 }
 
+/** Adds a voucher to the cart and keeps the promo codes that are already there. */
+export async function addVoucherToCart(code: string): Promise<CheckoutResult> {
+  const cartId = await getCartId();
+  if (!cartId) return { success: false, error: CART_MISSING };
+
+  let cart: HttpTypes.StoreCart;
+  try {
+    ({ cart } = await sdk.client.fetch<{ cart: HttpTypes.StoreCart }>(
+      `/store/carts/${cartId}/promotions`,
+      {
+        method: "POST",
+        body: { promo_codes: [code] },
+        headers: await getAuthHeaders(),
+      },
+    ));
+  } catch (error) {
+    return failure(error);
+  }
+
+  updateTag(await getCacheTag("carts"));
+  updateTag(await getCacheTag("fulfillment"));
+
+  // Medusa leaves out a code that gives no discount, without an error
+  return cart.promotions?.some((promotion) => promotion.code === code)
+    ? { success: true }
+    : { success: false, error: "This voucher doesn't work on this cart." };
+}
+
 async function saveDefaultAddress(form: AddressForm) {
   const headers = { ...(await getAuthHeaders()) };
   const address = toMedusaAddress(form);

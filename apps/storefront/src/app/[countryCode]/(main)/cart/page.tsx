@@ -26,6 +26,7 @@ import {
   useApplyPromotion,
 } from "@lib/hooks/api/use-cart";
 import { Offers } from "@/feature/shop/Offers";
+import { CartRewards } from "@/feature/rewards/cart-rewards";
 import { convertToLocale } from "@lib/util/money";
 
 interface PageProps {
@@ -271,6 +272,10 @@ export default function CartPage({ params }: PageProps) {
                   </Button>
                 </div>
               </form>
+
+              <CartRewards
+                isCartBusy={isPending || applyPromotion.isPending}
+              />
             </div>
           ) : (
             /* Empty Cart State */

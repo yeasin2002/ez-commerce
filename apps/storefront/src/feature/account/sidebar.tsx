@@ -10,10 +10,12 @@ import {
 } from "@/components/ui/sheet";
 import { signout } from "@/lib/data/customer";
 import { CART_QUERY_KEY } from "@/lib/hooks/api/use-cart";
+import { LOYALTY_QUERY_KEY, useLoyalty } from "@/lib/hooks/api/use-loyalty";
 import { signOutWithWishlist } from "@/lib/hooks/use-wishlist";
 import { cn } from "@/lib/utils";
 import {
   IconDashboard,  IconLogout,
+  IconGift,
   IconMapPin,
   IconMenu2,
   IconShield,
@@ -34,6 +36,10 @@ export function Sidebar({ countryCode }: SidebarProps) {
   const queryClient = useQueryClient();
   const [isLoggingOut, startLogout] = useTransition();
   const [isOpen, setIsOpen] = useState(false);
+  const { data: loyalty } = useLoyalty();
+  // Vouchers that are already made stay usable after rewards are switched off
+  const hasRewards =
+    !!loyalty && (loyalty.program.is_enabled || loyalty.vouchers.length > 0);
 
   // Setup navigation menu items matching the image
   const menuItems = [
@@ -49,6 +55,16 @@ export function Sidebar({ countryCode }: SidebarProps) {
       icon: <IconShoppingBag size={18} className="shrink-0" />,
       exact: false,
     },
+    ...(hasRewards
+      ? [
+          {
+            name: "Rewards",
+            href: `/${countryCode}/account/rewards`,
+            icon: <IconGift size={18} className="shrink-0" />,
+            exact: false,
+          },
+        ]
+      : []),
     {
       name: "Addresses",
       href: `/${countryCode}/account/addresses`,
@@ -78,6 +94,7 @@ export function Sidebar({ countryCode }: SidebarProps) {
         await signOutWithWishlist(queryClient, () => signout(countryCode));
       } finally {
         queryClient.setQueryData(CART_QUERY_KEY, null);
+        queryClient.removeQueries({ queryKey: LOYALTY_QUERY_KEY });
       }
     });
   };
