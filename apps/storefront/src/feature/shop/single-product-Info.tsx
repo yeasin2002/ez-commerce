@@ -1,6 +1,7 @@
 "use client";
 
 import { WishlistButton } from "@/components/shared/wishlist-button";
+import { Button } from "@/components/ui/button";
 import { useAddToCart, useCart } from "@lib/hooks/api/use-cart";
 import { PRODUCT_KEYS, useLiveProduct } from "@lib/hooks/api/use-products";
 import { getProductPrice } from "@lib/util/get-product-price";
@@ -9,8 +10,8 @@ import { getAvailableQuantity } from "@lib/util/variant-stock";
 import { HttpTypes } from "@medusajs/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Minus, Plus } from "lucide-react";
-import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 import { ShareButton } from "./share-button";
 import ShippingAndDeliveryCard from "./shipping-and-delivery.card";
 
@@ -33,7 +34,12 @@ export function SingleProductInfo({
   const [addedToast, setAddedToast] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const router = useRouter();
+  const [isOpeningCheckout, startOpeningCheckout] = useTransition();
+  // Set right away, so a fast second click can't add the item twice
+  const isAdding = useRef(false);
   const addToCartMutation = useAddToCart();
+  const isBusy = addToCartMutation.isPending || isOpeningCheckout;
   const queryClient = useQueryClient();
   const { data: cart } = useCart();
 
@@ -66,7 +72,9 @@ export function SingleProductInfo({
 
   const hasDiscount = originalPrice ? originalPrice > currentPrice : false;
 
-  const handleAddToCart = () => {
+  const addToCart = (onAdded: () => void) => {
+    if (isAdding.current || isOpeningCheckout) return;
+
     if (!selectedVariant?.id) {
       setErrorMessage("Please select a valid variant option");
       return;
@@ -80,6 +88,7 @@ export function SingleProductInfo({
     }
 
     setErrorMessage(null);
+    isAdding.current = true;
     addToCartMutation.mutate(
       {
         variantId: selectedVariant.id,
@@ -87,20 +96,32 @@ export function SingleProductInfo({
         countryCode,
       },
       {
-        onSuccess: () => {
-          setQuantity(1);
-          setAddedToast(true);
-          setTimeout(() => setAddedToast(false), 2500);
-        },
+        onSuccess: onAdded,
         onError: () => {
           setErrorMessage(
             "Couldn't add this item. The stock may have changed, please try again.",
           );
           queryClient.invalidateQueries({ queryKey: PRODUCT_KEYS.all() });
         },
+        onSettled: () => {
+          isAdding.current = false;
+        },
       },
     );
   };
+
+  const handleAddToCart = () =>
+    addToCart(() => {
+      setQuantity(1);
+      setAddedToast(true);
+      setTimeout(() => setAddedToast(false), 2500);
+    });
+
+  const handleBuyNow = () =>
+    addToCart(() => {
+      setQuantity(1);
+      startOpeningCheckout(() => router.push(`/${countryCode}/checkout`));
+    });
 
   return (
     <div className="flex flex-col gap-6 text-ink">
@@ -193,7 +214,7 @@ export function SingleProductInfo({
           <div className="flex h-12 items-center rounded-pill bg-cloud px-4 border border-hairline-soft">
             <button
               onClick={() => setQuantity(quantityToAdd - 1)}
-              disabled={quantityToAdd <= 1 || addToCartMutation.isPending}
+              disabled={quantityToAdd <= 1 || isBusy}
               className="p-1 text-mute hover:text-ink transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               aria-label="Decrease quantity"
             >
@@ -204,9 +225,7 @@ export function SingleProductInfo({
             </span>
             <button
               onClick={() => setQuantity(quantityToAdd + 1)}
-              disabled={
-                quantityToAdd >= remaining || addToCartMutation.isPending
-              }
+              disabled={quantityToAdd >= remaining || isBusy}
               className="p-1 text-mute hover:text-ink transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               aria-label="Increase quantity"
             >
@@ -217,7 +236,7 @@ export function SingleProductInfo({
           {/* Add to Cart */}
           <button
             onClick={handleAddToCart}
-            disabled={addToCartMutation.isPending || isSoldOut}
+            disabled={isBusy || isSoldOut}
             className={`flex-1 h-12 rounded-pill text-xs font-semibold uppercase tracking-wider text-canvas transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               addedToast
                 ? "bg-emerald-600 hover:bg-emerald-600 text-white"
@@ -250,8 +269,27 @@ export function SingleProductInfo({
           />
         </div>
 
+        <Button
+          variant="outline"
+          onClick={handleBuyNow}
+          disabled={isBusy || isSoldOut}
+          className="h-12 w-full rounded-full border-ink text-xs font-semibold uppercase tracking-wider"
+        >
+          {isOpeningCheckout ? (
+            <>
+              <Loader2 className="animate-spin" />
+              Opening checkout...
+            </>
+          ) : (
+            "Buy Now"
+          )}
+        </Button>
+
         {errorMessage && (
-          <p className="text-xs text-sale font-medium animate-in fade-in duration-200">
+          <p
+            role="alert"
+            className="text-xs text-sale font-medium animate-in fade-in duration-200"
+          >
             {errorMessage}
           </p>
         )}
