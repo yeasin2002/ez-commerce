@@ -8,6 +8,7 @@
 | [FEATURES.md](FEATURES.md) | Developers, AI | Where is the code of each feature, and which settings does it need? |
 | [API.md](API.md) | Developers, AI | Which API routes did we add to Medusa? |
 | [TODO.md](TODO.md) | Everyone | What is done, what is left and what comes next? |
+| [FUTURE-PLAN.md](FUTURE-PLAN.md) | Owner | What should we build next, how do we keep the app healthy, and how do we find customers? |
 | [OWNER-GUIDE.md](OWNER-GUIDE.md) | Owner | How do I use the admin, and what must I do before opening? |
 | [MERGE-NOTES.md](MERGE-NOTES.md) | Developers | What changes when this branch is merged, and what must I do after? |
 | [SOCIAL-LOGIN-SETUP.md](SOCIAL-LOGIN-SETUP.md) | Owner | How do I get the Google and Facebook keys? |

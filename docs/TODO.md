@@ -111,7 +111,7 @@ This is research, not legal advice. **Please check each point with a lawyer or a
 | C3 | Match the delivery and refund times in the policies to the guidelines | For prepaid orders: hand over to the courier within 48 hours, deliver within 5 days in the same city or 10 days elsewhere. The refund is reported as 10 days, but one report says 7 [2][3] | You | S |
 | C4 | Show a complaint contact with a name, phone and email | The guidelines ask for a person who handles complaints [3] | You + developer | S |
 | C5 | Ask an accountant about VAT: whether you must register, the rate, and the invoice you must give | I found different rates and limits in different sources, so I can't give a safe number | You | S |
-| C6 | Let customers delete their account or ask for a copy of their data, and review the Privacy Policy | A personal data law was published in November 2025, with time to comply [4] | Developer + lawyer | M |
+| C6 | Let customers delete their account or ask for a copy of their data, and review the Privacy Policy | The 2025 data rules became the Personal Data Protection Act 2026. Details: [FUTURE-PLAN.md](FUTURE-PLAN.md) | Developer + lawyer | M |
 | C7 | Ask for consent before using marketing or tracking cookies | Needed before D9. Same law [4] | Developer | S |
 
 ### D. Common problems when selling in Bangladesh
@@ -159,7 +159,7 @@ A government survey for 2024-25 found that about 87% of online shoppers use Cash
 | F2 | Simple sales report: sales, profit, refused parcels and best products | Helps you decide what to buy | M |
 | F3 | Packing slips and bulk printing | Saves time from about 20 orders a day | M |
 | F4 | Send many orders to Steadfast at once | They are sent one by one now | M |
-| F5 | Staff roles, for example someone who can pack but not refund | Needed when you hire people | M |
+| F5 | Staff roles, for example someone who can pack but not refund | Needed when you hire people. Medusa's own version needs a paid licence | M |
 | F6 | Two-step login for the admin | Protects the most important account | M |
 | F7 | Alert when the site is down, and a backup restore test every few months | You should know before your customers do | S |
 | F8 | Return cancelled and refused parcels to stock in one step | Keeps stock numbers right | M |
@@ -167,6 +167,8 @@ A government survey for 2024-25 found that about 87% of online shoppers use Cash
 ---
 
 ## Part 4: The order I suggest
+
+New ideas, a comparison with other stores and a marketing plan are in [FUTURE-PLAN.md](FUTURE-PLAN.md).
 
 1. **Open safely:** A2 to A11, and C1 to C5
 2. **First month, because of Cash on Delivery:** B1, D1, D4, D5, D6, D7
