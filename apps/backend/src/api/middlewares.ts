@@ -2,6 +2,7 @@ import { defineMiddlewares } from "@medusajs/framework/http";
 import { contactMessageAdminMiddlewares } from "./admin/contact-messages/middlewares";
 import { orderCourierAdminMiddlewares } from "./admin/orders/courier/middlewares";
 import { newsletterAdminMiddlewares } from "./admin/newsletters/middlewares";
+import { loyaltyAdminMiddlewares } from "./admin/loyalty/middlewares";
 import { onlinePaymentAdminMiddlewares } from "./admin/online-payments/middlewares";
 import { reviewAdminMiddlewares } from "./admin/reviews/middlewares";
 import { sizeGuideAdminMiddlewares } from "./admin/size-guides/middlewares";
@@ -13,6 +14,7 @@ import { bestSellerStoreMiddlewares } from "./store/best-sellers/middlewares";
 import { cartStoreMiddlewares } from "./store/carts/middlewares";
 import { cartReminderStoreMiddlewares } from "./store/cart-reminders/middlewares";
 import { contactStoreMiddlewares } from "./store/contact/middlewares";
+import { loyaltyStoreMiddlewares } from "./store/customers/me/loyalty/middlewares";
 import { customerOrderStoreMiddlewares } from "./store/customers/me/orders/middlewares";
 import { customerPasswordStoreMiddlewares } from "./store/customers/me/password/middlewares";
 import { wishlistStoreMiddlewares } from "./store/customers/me/wishlist/middlewares";
@@ -40,6 +42,7 @@ export default defineMiddlewares({
     ...contactStoreMiddlewares,
     ...customerOrderStoreMiddlewares,
     ...customerPasswordStoreMiddlewares,
+    ...loyaltyStoreMiddlewares,
     ...newsletterStoreMiddlewares,
     ...offerStoreMiddlewares,
     ...onlinePaymentStoreMiddlewares,
@@ -54,6 +57,7 @@ export default defineMiddlewares({
     ...contactMessageAdminMiddlewares,
     ...orderCourierAdminMiddlewares,
     ...newsletterAdminMiddlewares,
+    ...loyaltyAdminMiddlewares,
     ...onlinePaymentAdminMiddlewares,
     ...reviewAdminMiddlewares,
     ...sizeGuideAdminMiddlewares,

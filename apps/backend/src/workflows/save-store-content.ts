@@ -6,11 +6,12 @@ import {
 } from "@medusajs/framework/workflows-sdk";
 import { STORE_CONTENT_MODULE } from "../modules/store_content";
 import StoreContentModuleService from "../modules/store_content/service";
+import type { LOYALTY_KEY } from "../utils/loyalty";
 import type { SIZE_GUIDES_KEY } from "../utils/size-guides";
 import type { StoreContentSection } from "../utils/store-content";
 
 export type SaveStoreContentInput = {
-  key: StoreContentSection | typeof SIZE_GUIDES_KEY;
+  key: StoreContentSection | typeof SIZE_GUIDES_KEY | typeof LOYALTY_KEY;
   value: Record<string, unknown>;
 };
 

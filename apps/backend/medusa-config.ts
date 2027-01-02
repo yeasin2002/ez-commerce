@@ -135,6 +135,9 @@ module.exports = defineConfig({
     stock_alert: {
       resolve: "./src/modules/stock_alert",
     },
+    loyalty: {
+      resolve: "./src/modules/loyalty",
+    },
     store_content: {
       resolve: "./src/modules/store_content",
     },
