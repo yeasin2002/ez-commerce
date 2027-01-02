@@ -56,7 +56,7 @@ export default async function TermsPage({
         sold out, we send your money back.
       </p>
       <p>
-        If you have a promo code, enter it in your cart. The discount shows in
+        If you have a promo code, enter it in your cart or at checkout. The discount shows in
         your order total when the code is valid.
       </p>
 

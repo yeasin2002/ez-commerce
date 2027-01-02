@@ -345,19 +345,42 @@ export async function selectPaymentProvider(
   return { success: true };
 }
 
-export async function applyPromotions(
-  codes: string[],
-): Promise<CheckoutResult> {
-  const cartId = await getCartId();
-  if (!cartId) return { success: false, error: CART_MISSING };
+const setPromoCodes = async (cartId: string, promo_codes: string[]) =>
+  sdk.store.cart.update(
+    cartId,
+    { promo_codes },
+    { fields: "*promotions" },
+    { ...(await getAuthHeaders()) },
+  );
 
+// Automatic offers stay by themselves, so they aren't codes here
+const getPromoCodes = (cart: HttpTypes.StoreCart) =>
+  cart.promotions.flatMap(({ code, is_automatic }) =>
+    code && !is_automatic ? code : [],
+  );
+
+/** A new code replaces the old one, but not the vouchers made from points. */
+export async function applyPromotion(code: string): Promise<CheckoutResult> {
   try {
-    await sdk.store.cart.update(
-      cartId,
-      { promo_codes: codes },
-      {},
-      { ...(await getAuthHeaders()) },
-    );
+    const cart = await retrieveCart();
+    if (!cart) return { success: false, error: CART_MISSING };
+
+    const before = getPromoCodes(cart);
+    const vouchers = before.filter((used) => used.startsWith("PTS-"));
+    const { cart: updated } = await setPromoCodes(cart.id, [
+      ...new Set([...vouchers, code]),
+    ]);
+
+    // Medusa leaves out a code that gives no discount, without an error
+    if (!getPromoCodes(updated).includes(code)) {
+      await setPromoCodes(cart.id, before);
+      return {
+        success: false,
+        error: cart.shipping_methods?.length
+          ? "This code doesn't give a discount on this order."
+          : "This code gives no discount yet. If it's for delivery, choose a delivery method at checkout first, then add it there.",
+      };
+    }
   } catch (error) {
     if (error instanceof FetchError && error.status === 400) {
       return {
@@ -365,6 +388,24 @@ export async function applyPromotions(
         error: "This promo code is invalid or has expired.",
       };
     }
+    return failure(error);
+  }
+
+  updateTag(await getCacheTag("carts"));
+  updateTag(await getCacheTag("fulfillment"));
+  return { success: true };
+}
+
+export async function removePromotion(code: string): Promise<CheckoutResult> {
+  try {
+    const cart = await retrieveCart();
+    if (!cart) return { success: false, error: CART_MISSING };
+
+    await setPromoCodes(
+      cart.id,
+      getPromoCodes(cart).filter((used) => used !== code),
+    );
+  } catch (error) {
     return failure(error);
   }
 
@@ -445,18 +486,28 @@ export async function saveCheckoutAddress(
 
   const { email, shipping, billingSameAsShipping, saveDefault } = parsed.data;
   const billing = billingSameAsShipping ? shipping : values.billing;
+  let warning: string | undefined;
 
   try {
-    await sdk.store.cart.update(
+    const before = await retrieveCart(cartId);
+    const { cart } = await sdk.store.cart.update(
       cartId,
       {
         email,
         shipping_address: toMedusaAddress(shipping),
         billing_address: toMedusaAddress(billing),
       },
-      {},
+      { fields: "*promotions" },
       { ...(await getAuthHeaders()) },
     );
+    // Another district removes the delivery method, and a code for delivery with it
+    const kept = getPromoCodes(cart);
+    const lost = (before ? getPromoCodes(before) : []).filter(
+      (code) => !kept.includes(code),
+    );
+    if (lost.length) {
+      warning = `Your promo code ${lost.join(", ")} was removed, because the delivery changed. Choose a delivery method, then add it again.`;
+    }
   } catch (error) {
     return failure(error);
   }
@@ -470,13 +521,17 @@ export async function saveCheckoutAddress(
       console.error("[Checkout] Saving the default address failed", error);
       return {
         success: true,
-        warning:
+        warning: [
           "Your order address is set, but we couldn't save it to your account.",
+          warning,
+        ]
+          .filter(Boolean)
+          .join(" "),
       };
     }
   }
 
-  return { success: true };
+  return { success: true, warning };
 }
 
 // Drops an expired session. The items move to a new cart, because an order from

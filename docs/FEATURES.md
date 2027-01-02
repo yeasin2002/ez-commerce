@@ -304,6 +304,7 @@ Developer reference for the features built across `apps/backend` (Medusa 2.25.8)
 - **Recently viewed:** the last 12 products, saved on the device only. `lib/hooks/use-recently-viewed.ts`, `feature/shop/RecentlyViewed.tsx`
 - **Offers:** explains active automatic promotions on the product page and in the cart. Left out because a short text could be wrong: customer rules, spending budgets, budgets for each customer, "buy X, get a different Y", and rules for certain delivery options. `utils/explain-offer.ts`, `feature/shop/Offers.tsx`. Tests: `offers.spec.ts`
 - **Homepage best sellers:** uses `sold_count`, or the `best-sellers` collection until 4 products have sold. `lib/data/best-sellers.ts`. Tests: `best-sellers.spec.ts`
+- **Promo codes:** typed in the cart or the checkout summary, `feature/checkout/PromoCode.tsx`, `applyPromotion` in `lib/data/cart.ts`. Medusa silently drops a code that gives no discount yet, for example a delivery code before a delivery method is chosen, so the shop checks the answer and says why.
 
 ---
 

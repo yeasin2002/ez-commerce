@@ -163,6 +163,13 @@ Open a product, switch on printing, and set its price. Check the printed text on
 
 Make the offer under **Promotions** and choose **Automatic**. The shop then explains it by itself. Offers with a code are never shown.
 
+**Promo codes:** make the promotion without **Automatic**, and make sure it's **Active**. Customers type the code in the cart, or in **Order Summary** at checkout.
+
+- **Free delivery:** choose a promotion on shipping, with 100%. It only works at checkout, after the customer chooses a delivery method.
+- A new code replaces the old one. Vouchers made from points stay.
+- Capital letters matter: `FIRST10` and `first10` are different codes.
+- Without a limit or a rule, anyone can use a code as often as they like.
+
 ---
 
 ## Loyalty points and invitations

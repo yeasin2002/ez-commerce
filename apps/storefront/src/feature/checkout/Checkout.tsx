@@ -13,6 +13,7 @@ import { AddressStep } from "./AddressStep";
 import { DeliveryStep } from "./DeliveryStep";
 import { LineItems } from "./LineItems";
 import { PaymentStep } from "./PaymentStep";
+import { PromoCode } from "./PromoCode";
 import { ReviewStep } from "./ReviewStep";
 import { StepCard } from "./StepCard";
 import {
@@ -235,6 +236,7 @@ export function Checkout({
             <div className="max-h-[350px] overflow-y-auto pr-1">
               <LineItems items={items} currencyCode={cart.currency_code} />
             </div>
+            {!isSessionExpired && <PromoCode cart={cart} />}
             <Totals totals={cart} hasDelivery={!!delivery} />
           </div>
         </div>

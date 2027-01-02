@@ -4,11 +4,11 @@ import {
   addToCart as serverAddToCart,
   updateLineItem as serverUpdateLineItem,
   deleteLineItem as serverDeleteLineItem,
-  applyPromotions as serverApplyPromotions,
+  applyPromotion,
+  removePromotion,
   addVoucherToCart,
 } from "@lib/data/cart";
 import { createVoucher } from "@lib/data/loyalty";
-import type { Loyalty } from "@lib/api/loyalty";
 import type { PersonalisationText } from "@lib/util/personalisation";
 import { HttpTypes } from "@medusajs/types";
 import { useParams } from "next/navigation";
@@ -134,32 +134,29 @@ export const useCartQuantity = () => {
   };
 };
 
-export const useApplyPromotion = () => {
+const usePromotionChange = (
+  change: typeof applyPromotion | typeof removePromotion,
+) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (promoCode: string) => {
-      // A new code replaces the old ones, but not the vouchers made from points
-      const cart = queryClient.getQueryData<HttpTypes.StoreCart | null>(
-        CART_QUERY_KEY,
-      );
-      const loyalty = queryClient.getQueryData<Loyalty | null>(
-        LOYALTY_QUERY_KEY,
-      );
-      const vouchers = (loyalty?.vouchers ?? [])
-        .map(({ code }) => code)
-        .filter((code) => cart?.promotions?.some((p) => p.code === code));
-
-      const result = await serverApplyPromotions([
-        ...new Set([...vouchers, promoCode]),
-      ]);
-      if (!result.success) throw new Error(result.error);
+    // Without a connection it fails right away instead of running later
+    networkMode: "always",
+    mutationFn: async (code: string) => {
+      const result = await change(code).catch(() => null);
+      if (!result?.success) {
+        throw new Error(
+          result?.error ?? "We couldn't reach the store. Please try again.",
+        );
+      }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });
-    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY }),
   });
 };
+
+export const useApplyPromotion = () => usePromotionChange(applyPromotion);
+export const useRemovePromotion = () => usePromotionChange(removePromotion);
 
 /** Puts a voucher in the cart: one the customer has, or a new one for their points. */
 export const useCartVoucher = () => {
