@@ -18,7 +18,11 @@ export const getCategoryTree = (
     )
     .map((category) => ({
       category,
-      children: getCategoryTree(categories, category.id),
+      // Without this category, so two that are each other's parent can't loop forever
+      children: getCategoryTree(
+        categories.filter(({ id }) => id !== category.id),
+        category.id,
+      ),
     }));
 };
 
