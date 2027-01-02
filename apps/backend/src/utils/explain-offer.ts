@@ -59,8 +59,9 @@ const isRunning = ({ campaign, limit, used }: PromotionDTO, now: Date) => {
 
   const { budget } = campaign;
   if (!budget) return true;
-  // A limit for each customer: whether this shopper still gets the offer isn't known
-  if (budget.type !== "spend" && budget.type !== "usage") return false;
+  // Whether this shopper still gets the offer is only known for a limit on the number of uses.
+  // Medusa refuses a discount that is bigger than what is left of a "spend" budget.
+  if (budget.type !== "usage") return false;
   return !budget.limit || Number(budget.used ?? 0) < Number(budget.limit);
 };
 

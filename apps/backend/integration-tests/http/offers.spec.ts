@@ -164,6 +164,8 @@ medusaIntegrationTestRunner({
       await createPromotion({}, campaign({ starts_at: new Date(now + DAY) }));
       await createPromotion({}, { code: "LIMITED", limit: 1 });
       await createPromotion({}, { code: "BUDGET", ...campaign({ budget: { type: "usage", limit: 1 } }) });
+      // Nobody can promise this one: the rest of the budget may be too small for the discount
+      await createPromotion({ value: 50, currency_code: "bdt" }, campaign({ budget: { type: "spend", limit: 1000, currency_code: "bdt" } }));
       const promotions = getContainer().resolve(Modules.PROMOTION);
       expect(await texts(bottleId)).toEqual(["10% off"]);
       await promotions.registerUsage(
