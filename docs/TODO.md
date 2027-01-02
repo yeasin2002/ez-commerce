@@ -97,7 +97,6 @@ More detail is in the checklist at the end of [OWNER-GUIDE.md](OWNER-GUIDE.md).
 | B18 | Android app release | The project exists, but still opens a store on your own computer | M |
 | B19 | iPhone app | Not started. Needs a Mac and a paid Apple account | L |
 | B20 | Show real best sellers on the homepage | That section shows a collection you fill by hand | S |
-| B21 | Remove jersey wording from the default homepage texts and footer | You will sell other products too | S |
 
 ---
 
@@ -172,7 +171,7 @@ A government survey for 2024-25 found that about 87% of online shoppers use Cash
 ## Part 4: The order I suggest
 
 1. **Open safely:** A1 to A11, and C1 to C5
-2. **First month, because of Cash on Delivery:** B1, D1, D4, D5, D6, D7, B21
+2. **First month, because of Cash on Delivery:** B1, D1, D4, D5, D6, D7
 3. **Sell more:** B3, B4, B5, B10, D8, C7 then D9
 4. **Before you add electronics or other products:** E1, E3, E4, B6, B8
 5. **When orders grow:** F1 to F4, D3, D13
