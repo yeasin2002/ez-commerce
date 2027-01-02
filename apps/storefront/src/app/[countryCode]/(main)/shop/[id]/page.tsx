@@ -2,6 +2,7 @@ import { JsonLd } from "@/components/shared/json-ld";
 import { ProductGridSkeleton } from "@/feature/home/ProductGrid";
 import { ProductAccordions } from "@/feature/shop/product-accordions";
 import { Breadcrumbs } from "@/feature/shop/Breadcrumbs";
+import { Offers } from "@/feature/shop/Offers";
 import { ProductGallery } from "@/feature/shop/ProductGallery";
 import { PromoMarquee } from "@/feature/shop/PromoMarquee";
 import { ProductReviews } from "@/feature/shop/reviews/ProductReviews";
@@ -90,7 +91,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
           images={getProductImages(product)}
           name={product.title}
         />
-        <SingleProductInfo initialProduct={product} regionId={region?.id} />
+        <div className="min-w-0">
+          <SingleProductInfo initialProduct={product} regionId={region?.id} />
+          <Offers
+            countryCode={countryCode}
+            products={[{ id: product.id, title: product.title }]}
+            className="mt-6"
+          />
+        </div>
         <ProductAccordions product={product} />
       </div>
 
